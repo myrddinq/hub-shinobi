@@ -269,6 +269,19 @@ const fmt=n=>(n==null||Number.isNaN(n)?"—":n===Infinity?"∞":Math.round(n).to
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const num=v=>v===""||v==null?0:+v||0;
 
+/* Regras de atributos do fórum: soma até 34, só dois entre Nin/Tai/Gen no 5 e só um atributo no 6 */
+const ATTR_MAX_SUM=34;
+function attrRules(a){
+  const v=k=>(a&&a[k])|0, msgs=[];
+  const soma=ATTRS.reduce((t,[k])=>t+v(k),0);
+  if(soma>ATTR_MAX_SUM) msgs.push(`A soma dos atributos está em ${soma}, mas o máximo é ${ATTR_MAX_SUM} (sobram ${soma-ATTR_MAX_SUM}).`);
+  const cinco=[["nin","Ninjutsu"],["tai","Taijutsu"],["gen","Genjutsu"]].filter(([k])=>v(k)>=5).map(([,n])=>n);
+  if(cinco.length>2) msgs.push(`Só dois entre Ninjutsu, Taijutsu e Genjutsu podem chegar a 5 (agora: ${cinco.join(", ")}).`);
+  const seis=ATTRS.filter(([k])=>v(k)>=6).map(([,n])=>n);
+  if(seis.length>1) msgs.push(`Só um atributo pode chegar a 6 (agora: ${seis.join(", ")}).`);
+  return {soma,msgs};
+}
+
 /* Normaliza fichas antigas */
 function norm(p){
   const q={...p}; q.attrs={nin:0,tai:0,gen:0,int:0,for:0,vel:0,sta:1,sel:0,...(p.attrs||{})};
@@ -285,6 +298,7 @@ function derive(p0,cond){
   const p=norm(p0), a=p.attrs, T=p.tal, S=p.sec; cond=cond||{};
   const g=k=>a[k]|0, over=k=>Math.max(0,g(k)-5);
   const d={warn:[]};
+  d.warn.push(...attrRules(a).msgs);
   ATTRS.forEach(([k,n])=>{ if(g(k)>5 && !T[MAESTRIA[k]]) d.warn.push(`${n} 6 exige a maestria ${TAL[2][1].find(x=>x[0]===MAESTRIA[k])[1]}.`); });
   // Força efetiva (Subnutrido, ferimentos, cansaço)
   let fPen=(cond.pen||0); let vPen=(cond.pen||0);
@@ -722,6 +736,7 @@ function renderEditor(p0){
     </div>
     <h3>Atributos primários</h3>
     <div class="form-grid">${ATTRS.map(([k,n])=>`<label class="f">${n}<input id="ed-a-${k}" type="number" min="0" max="6" value="${a[k]|0}"></label>`).join("")}</div>
+    <div id="ed-a-msg" aria-live="polite"></div>
     <details class="box"><summary>Atributos secundários</summary><div class="form-grid">${SECS.map(([k,n,h])=>`<label class="f" title="${esc(h)}">${n}<input id="ed-s-${k}" type="number" min="0" max="15" value="${num(p.sec[k])}"></label>`).join("")}</div></details>
     <details class="box"><summary>Vantagens e desvantagens que mudam as contas</summary><div class="stack tight">${TAL.map(([grp,l])=>`<div><div class="note" style="margin-bottom:4px">${grp}</div><div class="check-grid">${l.map(([k,n])=>`<label class="c"><input type="checkbox" id="ed-t-${k}" ${p.tal[k]?"checked":""}> ${n}</label>`).join("")}</div></div>`).join("")}
       <div class="form-grid"><label class="f">Sobrepeso (0-3)<input id="ed-sob" type="number" min="0" max="3" value="${p.sobrepeso}"></label><label class="f">Braços perdidos<input id="ed-bra" type="number" min="0" max="2" value="${p.bracos}"></label><label class="f">Pernas perdidas<input id="ed-per" type="number" min="0" max="2" value="${p.pernas}"></label></div></div></details>
@@ -775,6 +790,9 @@ function renderEditor(p0){
   q("#ed-addh").onclick=()=>redraw(d=>d.habilidades.push({nome:"Nova habilidade",ativ:0,turno:0}));
   q("#ed-adda").onclick=()=>redraw(d=>d.armas.push({nome:"Kunai",dano:0,tipo:"cortante"}));
   el.querySelectorAll(".x-del").forEach(b=>b.onclick=()=>b.closest(".item-edit").remove());
+  const attrCheck=()=>{ const r=attrRules(Object.fromEntries(ATTRS.map(([k])=>[k,+q("#ed-a-"+k).value||0])));
+    q("#ed-a-msg").innerHTML=`<p class="note">Soma dos atributos: <b class="${r.soma>ATTR_MAX_SUM?"badc":""}">${r.soma}</b> de ${ATTR_MAX_SUM}.</p>`+r.msgs.map(m=>`<div class="callout">${esc(m)}</div>`).join(""); };
+  ATTRS.forEach(([k])=>q("#ed-a-"+k).addEventListener("input",attrCheck)); attrCheck();
   q("#ed-cancel").onclick=()=>{editing=false;if(!p0.id)selId=people[0]?.id||null;renderRoster();renderDetail();};
   const del=q("#ed-del"); if(del) del.onclick=()=>{
     $("ed-delwrap").innerHTML=`<span class="note">Tem certeza?</span><button type="button" class="btn" id="ed-delno">Não</button><button type="button" class="btn danger" id="ed-delyes">Sim, apagar</button>`;
@@ -1053,7 +1071,7 @@ const ATK={ninjutsu:"nin",taijutsu:"tai",genjutsu:"gen",inteligencia:"int",forca
 const SECK=Object.fromEntries(SECS.map(([k,n])=>[nkey(n),k]));
 const ELEMS=["katon","futon","raiton","doton","suiton"];
 const RK_ORDER=["E","D","C","B","A","S","S+"];
-let BS={who:"",tab:"tal",tv:1,f:"all",q:"",hbf:"",open:"",sim:null,simOn:false,zero:{tal:{},hbs:[],tecnicas:[],build:{}}};
+let BS={who:"",tab:"tal",tv:1,f:"all",q:"",qf:"",hbf:"",open:"",sim:null,simOn:false,zero:{tal:{},hbs:[],tecnicas:[],build:{}}};
 try{const s=JSON.parse(localStorage.getItem("hub-build")||"{}"); ["who","tab","tv"].forEach(k=>{if(s[k]!=null)BS[k]=s[k];});}catch(e){}
 const bRemember=()=>{try{localStorage.setItem("hub-build",JSON.stringify({who:BS.who,tab:BS.tab,tv:BS.tv}));}catch(e){}};
 
@@ -1127,13 +1145,15 @@ function cev(c,X){
   return [st,lb];
 }
 function evalReq(r,X){ if(!r||(Array.isArray(r)&&!r.length)) return [1,"",[],false]; return cev(Array.isArray(r)?{a:r}:r,X); }
+/* Quantos requisitos (do primeiro nível) ainda faltam */
+const missOf=items=>(items||[]).filter(x=>x&&x[0]===0).length;
 const and=items=>items.some(x=>x[0]===0)?0:items.some(x=>x[0]===2)?2:1;
 const ST_OF=n=>n===1?"ok":n===0?"no":"chk";
 
 function talSt(t,X){
   if(X.ownT.has(t.s)) return {st:"tem"}; if(X.planT.has(t.s)) return {st:"plano"};
   const inn=Array.isArray(t.r)&&t.r.includes("i"); const r=inn?t.r.filter(x=>x!=="i"):t.r; const e=evalReq(r,X);
-  return {st:inn?"cri":ST_OF(e[0]),e,inn};
+  return {st:inn?"cri":ST_OF(e[0]),e,inn,miss:missOf(e[3]?[e]:e[2])};
 }
 function hbEval(h,X){
   const it=[]; const own=evalReq(h.r,X); if(own[3]) it.push(own); else if(own[2]&&own[2].length) it.push(...own[2]);
@@ -1143,7 +1163,7 @@ function hbEval(h,X){
   if(X.hbN>=6) it.push([0,"já tem 6 habilidades base (o limite)"]);
   return [and(it),it];
 }
-function hbSt(h,X){ if(X.ownH.has(h.s)) return {st:"tem"}; if(X.planH.has(h.s)) return {st:"plano"}; const [s,it]=hbEval(h,X); return {st:ST_OF(s),it}; }
+function hbSt(h,X){ if(X.ownH.has(h.s)) return {st:"tem"}; if(X.planH.has(h.s)) return {st:"plano"}; const [s,it]=hbEval(h,X); return {st:ST_OF(s),it,miss:missOf(it)}; }
 function questCard(q,X){ const e=evalReq(q.r,X);
   return `<div class="qcard"><div class="spread"><b>${esc(q.n)}</b><span class="b-pts">Rank ${esc(q.rk)} · ${q.p} post${q.p===1?"":"s"} · ${esc(q.f)}</span></div>
     ${q.t?`<p><b>Requisito:</b> ${esc(q.t)}</p>`:`<p><b>Requisito:</b> nenhum além da quest.</p>`}${reqTree(e[2])}
@@ -1154,13 +1174,18 @@ function jSt(r,X){
   const it=[]; const hbs=JH.get(k)||[];
   if(hbs.length) it.push([hbs.some(h=>X.hasH(h))?1:0,"habilidade base "+hbs.join(" ou ")]);
   const q=JREQ.get(k); if(typeof q==="string") it.push(/^[^,]*\(opcional\)\s*$/i.test(q)?[1,"opcional: "+q.replace(/\s*\(opcional\)/i,"")]:[2,"conferir: "+q]); else if(q){ const e=evalReq(q,X); if(!e[3]&&e[2]&&e[2].length) it.push(...e[2]); else if(e[2]) it.push(e); }
-  return {st:ST_OF(and(it)),it};
+  return {st:ST_OF(and(it)),it,miss:missOf(it)};
 }
 
 /* Desenho */
 const BADGE={tem:["Tenho","own"],plano:["No plano","plan"],ok:["Pode pegar","ok"],no:["Falta requisito","no"],chk:["Conferir","chk"],cri:["Só na criação","cri"]};
-const FILT=[["all","Todos"],["build","Na build"],["ok","Posso pegar"],["no","Falta requisito"],["chk","Conferir"],["cri","Só na criação"]];
-const fmatch=(f,st)=>f==="all"||(f==="build"?(st==="tem"||st==="plano"):f===st);
+const FILT=[["all","Todos"],["build","Na build"],["ok","Posso pegar"],["um","Falta 1 requisito"],["no","Falta requisito"],["chk","Conferir"],["cri","Só na criação"]];
+/* s é o resultado de talSt/hbSt/jSt: {st, miss} */
+const fmatch=(f,s)=>f==="all"||(f==="build"?(s.st==="tem"||s.st==="plano"):f==="um"?(s.st==="no"&&s.miss===1):f===s.st);
+function countSt(rows){ const c={}; rows.forEach(r=>{ const s=r.s; c[s.st]=(c[s.st]||0)+1; if(s.st==="tem"||s.st==="plano") c.build=(c.build||0)+1; if(s.st==="no"&&s.miss===1) c.um=(c.um||0)+1; }); return c; }
+/* Filtro de quest: "via" = só se pega por quest, "sem" = não tem quest */
+const QF=[["","Com e sem quest"],["via","Só via quest"],["sem","Só sem quest"]];
+const qfSelect=()=>`<select id="b-qf" aria-label="Filtrar por quest" style="max-width:220px">${QF.map(([v,n])=>`<option value="${v}"${BS.qf===v?" selected":""}>${n}</option>`).join("")}</select>`;
 const badge=st=>`<span class="bdg ${BADGE[st][1]}">${BADGE[st][0]}</span>`;
 const MARK=["✗","✓","?"];
 function reqTree(rs){ if(!rs||!rs.length) return ""; return `<ul class="rq">${rs.map(r=>r[2]&&r[2].length?`<li class="r${r[0]}"><b>${MARK[r[0]]}</b> ${esc(r[1])}:${reqTree(r[2])}</li>`:`<li class="r${r[0]}"><b>${MARK[r[0]]}</b> ${esc(r[1])}</li>`).join("")}</ul>`; }
@@ -1173,8 +1198,43 @@ function actBtns(kind,id,st){
   return `<div class="row">${own?`<button class="btn" data-act="unown" data-k="${kind}" data-id="${esc(id)}">Tirar da ficha</button>`:`<button class="btn" data-act="own" data-k="${kind}" data-id="${esc(id)}">Já tenho</button>`}
     ${own?"":plan?`<button class="btn" data-act="unplan" data-k="${kind}" data-id="${esc(id)}">Tirar do plano</button>`:`<button class="btn primary" data-act="plan" data-k="${kind}" data-id="${esc(id)}">Pôr no plano</button>`}</div>`;
 }
-function chipsHtml(counts,total){ return `<div class="chips b-f">${FILT.filter(([f])=>f==="all"||counts[f]||f===BS.f).map(([f,n])=>`<button type="button" class="fchip" data-f="${f}" aria-pressed="${BS.f===f}">${n} (${f==="all"?total:counts[f]||0})</button>`).join("")}</div>`; }
+function chipsHtml(counts,total){ return `<div class="chips b-f">${FILT.filter(([f])=>f==="all"||counts[f]||f===BS.f).map(([f,n])=>[f,f==="ok"&&BS.tab==="j"?"Posso aprender":n]).map(([f,n])=>`<button type="button" class="fchip" data-f="${f}" aria-pressed="${BS.f===f}">${n} (${f==="all"?total:counts[f]||0})</button>`).join("")}</div>`; }
 
+/* Várias builds no mesmo ninja.
+   A build aberta fica em p0.build (como antes). As outras ficam guardadas em p0.builds,
+   e p0.bAtiva diz qual posição da lista está aberta. */
+const bClean=b=>({tal:[...(b?.tal||[])],hb:[...(b?.hb||[])],j:[...(b?.j||[])]});
+function bList(p0){
+  const L=(Array.isArray(p0.builds)&&p0.builds.length?p0.builds:[{nome:"Build 1"}]).map(x=>({nome:x.nome||"Build",...bClean(x)}));
+  const i=Math.max(0,Math.min(p0.bAtiva|0,L.length-1));
+  L[i]={nome:L[i].nome,...bClean(p0.build)}; // a aberta sempre vem de p0.build
+  return {L,i};
+}
+function bMulti(act,val){
+  const p0=bPerson(); if(!p0) return; if(!canWrite&&p0.id!=="__zero") return;
+  let {L,i}=bList(p0);
+  if(act==="switch"){ i=+val; }
+  else if(act==="new"){ L.push({nome:`Build ${L.length+1}`,tal:[],hb:[],j:[]}); i=L.length-1; }
+  else if(act==="dup"){ L.push({...bClean(L[i]),nome:`${L[i].nome} (cópia)`}); i=L.length-1; }
+  else if(act==="del"){ if(L.length<2||!confirm(`Apagar a build “${L[i].nome}”?`)) return; L.splice(i,1); i=Math.max(0,i-1); }
+  else if(act==="rename"){ L[i].nome=String(val||"").trim().slice(0,40)||`Build ${i+1}`; }
+  BS.open="";
+  return bSave(p0,{builds:L,bAtiva:i,build:bClean(L[i])});
+}
+
+/* A simulação está diferente da ficha? */
+function simDiff(p0,sim){ const pn=norm(p0);
+  return ATTRS.some(([k])=>(sim.attrs[k]|0)!==(pn.attrs[k]|0)) || (sim.grad||"")!==(p0.graduacao||"Genin") || (sim.cla||"")!==(p0.cla||"")
+    || Object.keys(sim.sec).some(k=>num(sim.sec[k])!==num(pn.sec[k])); }
+function simApply(){
+  const p0=bPerson(); if(!p0||p0.id==="__zero"||!canWrite) return;
+  const sim=BS.sim, r=attrRules(sim.attrs);
+  if(r.msgs.length){ setStatus("Ajuste os atributos antes de aplicar: "+r.msgs[0],true); return; }
+  const sec={...(p0.sec||{})}; Object.keys(sim.sec).forEach(k=>{ if(num(sim.sec[k])) sec[k]=num(sim.sec[k]); else delete sec[k]; });
+  BS.simOn=false; BS.sim=null;
+  bSave(p0,{attrs:{...sim.attrs},graduacao:sim.grad,cla:sim.cla,sec});
+  setStatus(`Valores simulados aplicados na ficha de ${p0.nome||"ninja"}.`);
+}
 function renderBuild(){
   const root=$("b-root"); if(!root) return;
   if(!BD){ root.innerHTML=`<div class="panel empty">Carregando talentos e habilidades base…</div>`; return; }
@@ -1200,14 +1260,22 @@ function renderBuild(){
       <div class="stat"><div class="k">Técnicas</div><div class="v">${X.ownJ.size}${X.planJ.size?`<small> +${X.planJ.size}</small>`:""}</div><div class="s">${X.planJ.size?"na ficha + no plano":"na ficha"}</div></div>
     </div>
     ${X.hbDerived&&BS.who!=="__zero"?`<p class="note">Habilidades base deduzidas das técnicas e habilidades da ficha: ${esc(X.ownHList.join(", ")||"nenhuma")}. Use “Já tenho” na aba Habilidades base para acertar.</p>`:""}
+    ${(()=>{ const {L,i}=bList(p0); const can=canWrite||BS.who==="__zero";
+      return `<div class="row b-builds"><label class="f" style="min-width:180px">Build aberta<select id="b-bsel">${L.map((x,k)=>`<option value="${k}"${k===i?" selected":""}>${esc(x.nome)} (${x.tal.length+x.hb.length+x.j.length})</option>`).join("")}</select></label>
+        ${can?`<label class="f" style="min-width:160px">Nome da build<input id="b-bname" maxlength="40" value="${esc(L[i].nome)}"></label>
+        <button type="button" class="btn" data-bm="new">Nova build</button><button type="button" class="btn" data-bm="dup">Duplicar</button>${L.length>1?`<button type="button" class="btn danger" data-bm="del">Apagar esta</button>`:""}`:""}</div>
+      <p class="note">Cada build é um plano diferente para o mesmo ninja (por exemplo, uma focada em Ninjutsu e outra em Taijutsu). O que está em “Já tenho” vale para todas.</p>`; })()}
     ${planned.length?`<div class="stack tight"><h3>No plano</h3><div class="chips">${planned.map(([k,id,n])=>`<span class="pchip">${esc(n)}<button type="button" aria-label="Tirar ${esc(n)} do plano" data-act="unplan" data-k="${k}" data-id="${esc(id)}">×</button></span>`).join("")}</div></div>`:""}
-    <details class="box"${BS.who==="__zero"?" open":""}><summary>Simular atributos, graduação e clã</summary>
+    <details class="box" id="b-simbox"${BS.who==="__zero"||BS.simOpen?" open":""}><summary>Simular atributos, graduação e clã</summary>
       ${BS.who==="__zero"?"":`<label class="c" style="margin-bottom:8px"><input type="checkbox" id="b-simon"${BS.simOn?" checked":""}> Usar estes valores no lugar da ficha (só aqui, não salva)</label>`}
       <div class="form-grid">${ATTRS.map(([k,n])=>`<label class="f">${n}<input type="number" min="0" max="6" data-sa="${k}" value="${sim.attrs[k]|0}"></label>`).join("")}
         <label class="f">Graduação<select id="b-grad">${["Estudante","Genin","Chūnin","Tokubetsu Jōnin","Jōnin","Jōnin Hanchō","Sato-osa"].map(g=>`<option${gradLv(g)===gradLv(sim.grad)&&nkey(g).slice(0,4)===nkey(sim.grad).slice(0,4)?" selected":""}>${g}</option>`).join("")}</select></label>
         <label class="f">Clã<input id="b-cla" value="${esc(sim.cla)}"></label></div>
       <div class="form-grid" style="margin-top:8px">${[["katon","Katon"],["futon","Fūton"],["raiton","Raiton"],["doton","Doton"],["suiton","Suiton"],["yin","Yin"],["yang","Yang"]].map(([k,n])=>`<label class="f">${n} (secundário)<input type="number" min="0" max="10" data-ss="${k}" value="${num(sim.sec[k])}"></label>`).join("")}</div>
+      ${(()=>{ const r=attrRules(sim.attrs); return `<p class="note" style="margin-top:8px">Soma dos atributos: <b class="${r.soma>ATTR_MAX_SUM?"badc":""}">${r.soma}</b> de ${ATTR_MAX_SUM}.</p>${r.msgs.map(m=>`<div class="callout">${esc(m)}</div>`).join("")}`; })()}
       ${simOn?"":`<p class="note" style="margin-top:6px">Desligado: os requisitos usam os valores da ficha.</p>`}
+      ${BS.who==="__zero"?"":`<div class="row" style="margin-top:8px"><button type="button" class="btn" id="b-sim-reset">Voltar aos valores da ficha</button>${canWrite?`<button type="button" class="btn primary" id="b-sim-apply"${simDiff(p0,sim)&&!attrRules(sim.attrs).msgs.length?"":" disabled"}>Aplicar na ficha</button>`:""}</div>
+      <p class="note">Nada aqui muda a ficha até você clicar em “Aplicar na ficha”.</p>`}
     </details>
     <div class="spread"><nav class="tabs" aria-label="O que planejar">
       <a href="#build" data-tab="tal" aria-current="${BS.tab==="tal"?"page":"false"}">Talentos (${BD.t.length})</a>
@@ -1219,10 +1287,10 @@ function renderBuild(){
   const body=[];
   if(BS.tab==="tal"){
     const list=BD.t.filter(t=>!!t.v===!!BS.tv);
-    const rows=list.map(t=>({t,s:talSt(t,X)})).filter(r=>!q||nkey(r.t.n).includes(q));
-    const counts={}; rows.forEach(r=>{counts[r.s.st]=(counts[r.s.st]||0)+1; if(r.s.st==="tem"||r.s.st==="plano") counts.build=(counts.build||0)+1;});
-    const vis=rows.filter(r=>fmatch(BS.f,r.s.st));
-    body.push(`<div class="row"><button type="button" class="btn${BS.tv?" primary":""}" data-tv="1">Vantagens (${BD.t.filter(t=>t.v).length})</button><button type="button" class="btn${BS.tv?"":" primary"}" data-tv="0">Desvantagens (${BD.t.filter(t=>!t.v).length})</button></div>`);
+    const rows=list.filter(t=>!BS.qf||(BS.qf==="via")===!!t.q).map(t=>({t,s:talSt(t,X)})).filter(r=>!q||nkey(r.t.n).includes(q));
+    const counts=countSt(rows);
+    const vis=rows.filter(r=>fmatch(BS.f,r.s));
+    body.push(`<div class="row"><button type="button" class="btn${BS.tv?" primary":""}" data-tv="1">Vantagens (${BD.t.filter(t=>t.v).length})</button><button type="button" class="btn${BS.tv?"":" primary"}" data-tv="0">Desvantagens (${BD.t.filter(t=>!t.v).length})</button>${qfSelect()}</div>`);
     body.push(chipsHtml(counts,rows.length));
     [1,2,3,4].forEach(k=>{ const g=vis.filter(r=>r.t.k===k).sort((a,b)=>a.t.n.localeCompare(b.t.n,"pt")); if(!g.length) return;
       body.push(`<h4 class="b-grp">${BCAT[k]} <span>(${g.length})</span></h4><div class="b-list">${g.map(({t,s})=>{ const open=BS.open==="tal:"+t.s;
@@ -1230,9 +1298,11 @@ function renderBuild(){
         return rowHtml("tal",t.s,t.n,`<span class="b-pts">${t.c} pt${t.c===1?"":"s"}</span>`,s.st,open,det); }).join("")}</div>`); });
     if(!vis.length) body.push(`<div class="empty">Nada nesse filtro.</div>`);
   } else if(BS.tab==="hb"){
-    const rows=BD.h.map(h=>({h,s:hbSt(h,X)})).filter(r=>!q||nkey(r.h.n).includes(q));
-    const counts={}; rows.forEach(r=>{counts[r.s.st]=(counts[r.s.st]||0)+1; if(r.s.st==="tem"||r.s.st==="plano") counts.build=(counts.build||0)+1;});
-    const vis=rows.filter(r=>fmatch(BS.f,r.s.st));
+    const viaQ=h=>h.qs.length>0&&!h.cr; // não dá para escolher na criação, só pela quest
+    const rows=BD.h.filter(h=>!BS.qf||(BS.qf==="via"?viaQ(h):!h.qs.length)).map(h=>({h,s:hbSt(h,X)})).filter(r=>!q||nkey(r.h.n).includes(q));
+    const counts=countSt(rows);
+    const vis=rows.filter(r=>fmatch(BS.f,r.s));
+    body.push(`<div class="row">${qfSelect()}</div>`);
     body.push(chipsHtml(counts,rows.length));
     body.push(`<p class="note">As vagas são as do site em ${esc(BD.data.split("-").reverse().join("/"))} e mudam com o tempo. Limite: 6 habilidades base por ninja (técnicas extras não contam).</p>`);
     [...new Set(BD.h.map(h=>h.k))].forEach(k=>{ const g=vis.filter(r=>r.h.k===k); if(!g.length) return;
@@ -1251,8 +1321,8 @@ function renderBuild(){
     if(BS.hbf==="__mine") src=JDB.filter(r=>(JH.get(nkey(r[0]))||[]).some(h=>mine.has(h)));
     else if(BS.hbf) src=JDB.filter(r=>(JH.get(nkey(r[0]))||[]).includes(BS.hbf));
     const rows=src.map(r=>({r,s:jSt(r,X)})).filter(x=>!q||nkey(x.r[0]).includes(q));
-    const counts={}; rows.forEach(x=>{counts[x.s.st]=(counts[x.s.st]||0)+1; if(x.s.st==="tem"||x.s.st==="plano") counts.build=(counts.build||0)+1;});
-    const vis=rows.filter(x=>fmatch(BS.f,x.s.st));
+    const counts=countSt(rows);
+    const vis=rows.filter(x=>fmatch(BS.f,x.s));
     const hbNames=Object.keys(hbCount).sort((a,b)=>a.localeCompare(b,"pt"));
     body.push(`<div class="row"><select id="b-hbf" style="max-width:320px"><option value="">Todas as HBs (${JDB.length} jutsus)</option><option value="__mine"${BS.hbf==="__mine"?" selected":""}>Só das minhas HBs (na ficha e no plano)</option>${hbNames.map(h=>`<option value="${esc(h)}"${BS.hbf===h?" selected":""}>${esc(h)} (${hbCount[h]})</option>`).join("")}</select></div>`);
     body.push(chipsHtml(counts,rows.length));
@@ -1290,12 +1360,15 @@ function bAct(act,kind,id){
 (function(){
   const root=$("b-root");
   root.addEventListener("click",e=>{
-    const t=e.target.closest("[data-open],[data-act],[data-tab],[data-tv],[data-f],[data-seej]"); if(!t) return;
+    const t=e.target.closest("[data-open],[data-act],[data-tab],[data-tv],[data-f],[data-seej],[data-bm],#b-sim-apply,#b-sim-reset"); if(!t) return;
     if(t.dataset.open!=null){ BS.open=BS.open===t.dataset.open?"":t.dataset.open; renderBuild(); const el=root.querySelector(`[data-open="${CSS.escape(t.dataset.open)}"]`); if(el) el.focus(); return; }
     if(t.dataset.act){ bAct(t.dataset.act,t.dataset.k,t.dataset.id); return; }
     if(t.dataset.tab){ e.preventDefault(); BS.tab=t.dataset.tab; BS.f="all"; BS.open=""; bRemember(); renderBuild(); return; }
     if(t.dataset.tv!=null){ BS.tv=+t.dataset.tv; BS.f="all"; bRemember(); renderBuild(); return; }
     if(t.dataset.f){ BS.f=t.dataset.f; renderBuild(); return; }
+    if(t.dataset.bm){ bMulti(t.dataset.bm); return; }
+    if(t.id==="b-sim-apply"){ simApply(); return; }
+    if(t.id==="b-sim-reset"){ BS.sim=null; renderBuild(); return; }
     if(t.dataset.seej){ BS.tab="j"; BS.hbf=t.dataset.seej; BS.f="all"; BS.open=""; renderBuild(); }
   });
   root.addEventListener("change",e=>{
@@ -1303,11 +1376,15 @@ function bAct(act,kind,id){
     if(t.id==="b-who"){ BS.who=t.value; BS.open=""; BS.sim=null; bRemember(); renderBuild(); return; }
     if(t.id==="b-simon"){ BS.simOn=t.checked; renderBuild(); return; }
     if(t.id==="b-hbf"){ BS.hbf=t.value; renderBuild(); return; }
+    if(t.id==="b-bsel"){ bMulti("switch",t.value); return; }
+    if(t.id==="b-bname"){ bMulti("rename",t.value); return; }
+    if(t.id==="b-qf"){ BS.qf=t.value; renderBuild(); return; }
     if(t.id==="b-grad"){ BS.sim.grad=t.value; renderBuild(); return; }
     if(t.id==="b-cla"){ BS.sim.cla=t.value; renderBuild(); return; }
     if(t.dataset.sa){ BS.sim.attrs[t.dataset.sa]=Math.max(0,Math.min(6,+t.value||0)); renderBuild(); return; }
     if(t.dataset.ss){ BS.sim.sec[t.dataset.ss]=Math.max(0,Math.min(10,+t.value||0)); renderBuild(); }
   });
+  root.addEventListener("toggle",e=>{ if(e.target.id==="b-simbox") BS.simOpen=e.target.open; },true);
   let qt; root.addEventListener("input",e=>{ if(e.target.id!=="b-q") return; clearTimeout(qt); qt=setTimeout(()=>{ BS.q=e.target.value; renderBuild(); const i=$("b-q"); if(i){i.focus(); i.setSelectionRange(i.value.length,i.value.length);} },200); });
 })();
 
