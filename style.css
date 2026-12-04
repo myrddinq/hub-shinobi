@@ -163,3 +163,4 @@ h1 small{flex-basis:100%;margin-top:2px}
 /* Botão de modo claro/escuro, no canto de cima do cabeçalho. */
 header.top{position:relative}
 .theme-toggle{position:absolute;top:16px;right:16px;font-size:13px;padding:6px 12px}
+.apagar-box p{margin:0 0 8px}

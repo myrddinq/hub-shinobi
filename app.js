@@ -319,6 +319,32 @@ function renderRoster(){
   el.querySelectorAll("button.who").forEach(b=>b.onclick=()=>{selId=b.dataset.id;editing=false;renderRoster();renderDetail();});
 }
 
+/* ===== Apagar ficha =====
+   Mostra uma caixinha "Tem certeza?" no lugar indicado (wrap).
+   Só apaga de verdade se a pessoa clicar em "Sim, apagar".
+   "voltar" é o que fazer se ela desistir (redesenhar a tela). */
+function pedirApagar(p0,wrap,voltar){
+  if(!wrap||!p0) return;
+  const nome=esc(p0.nome||"esta ficha");
+  wrap.innerHTML=`<div class="callout bad apagar-box" role="alertdialog" aria-label="Confirmar apagar ficha">
+    <p><b>Apagar ${nome}?</b> Isso não tem volta: a ficha e as builds dela somem deste navegador.</p>
+    <p class="note">Quer guardar uma cópia antes? Use “Baixar arquivo” no “Backup das fichas”, embaixo da lista de ninjas.</p>
+    <div class="row"><button type="button" class="btn" id="del-no">Não, manter</button><button type="button" class="btn danger" id="del-yes">Sim, apagar</button></div>
+  </div>`;
+  const no=wrap.querySelector("#del-no"), yes=wrap.querySelector("#del-yes");
+  no.onclick=()=>voltar(); no.focus();
+  yes.onclick=async()=>{
+    yes.disabled=true;
+    try{
+      if(db&&!local) await db.collection("personagens").doc(p0.id).delete();
+      else { people=people.filter(x=>x.id!==p0.id); persistLocal(); }
+      selId=people[0]?.id||null; editing=false;
+      setStatus(`Ficha “${p0.nome||"sem nome"}” apagada.`);
+      renderRoster(); renderDetail();
+    }catch(e){ yes.disabled=false; setStatus("Não deu para apagar: "+(e.message||e.code),true); }
+  };
+}
+
 /* ===== Ficha calculada ===== */
 function talNames(T){return TAL.flatMap(([,l])=>l).filter(([k])=>T[k]).map(([,n])=>n);}
 function renderDetail(){
@@ -331,7 +357,8 @@ function renderDetail(){
   const tn=talNames(T);
   el.innerHTML=`<div class="stack">
     <div class="spread"><div class="who-row">${avatar(p,64)}<div><h2>${esc(p.nome||"Sem nome")}</h2><div class="note">${esc(sub(p))}</div></div></div>
-      <button class="btn" id="btn-edit" ${canWrite?"":"disabled"}>Editar ficha</button></div>
+      <span class="row" id="det-acoes"><button class="btn" id="btn-edit" ${canWrite?"":"disabled"}>Editar ficha</button>${canWrite?`<button class="btn danger" id="btn-del" title="Apagar esta ficha deste navegador">Apagar</button>`:""}</span></div>
+    <div id="det-delwrap"></div>
     ${d.warn.map(w=>`<div class="callout">${esc(w)}</div>`).join("")}
     <div><h3>Por turno</h3>
       <div class="stats" style="margin-top:8px">
@@ -363,6 +390,7 @@ function renderDetail(){
     <div class="panel sunk"><div class="stack" id="planner"></div></div>
   </div>`;
   const be=$("btn-edit"); if(be) be.onclick=()=>{editing=true;renderDetail();};
+  const bd=$("btn-del"); if(bd) bd.onclick=()=>pedirApagar(p0,$("det-delwrap"),renderDetail);
   renderPlanner(p,techs);
 }
 
@@ -519,7 +547,7 @@ function renderEditor(p0){
     <div class="spread"><h3>Armas</h3><button type="button" class="btn" id="ed-adda">+ Arma</button></div>
     <p class="note">O dano extra de cada arma vem da tabela de Itens (a página de Itens ainda não está no site; use o valor da sua ficha).</p>
     <div id="ed-armas" class="stack tight">${p.armas.map(armaRow).join("")}</div>
-    ${p.id?`<div class="spread sep"><span class="note">Apagar remove a ficha para todo o grupo.</span><span class="row" id="ed-delwrap"><button type="button" class="btn danger" id="ed-del">Apagar ficha</button></span></div>`:""}
+    ${p.id?`<div class="sep" id="ed-delwrap"><div class="spread"><span class="note">Apagar tira a ficha deste navegador.</span><button type="button" class="btn danger" id="ed-del">Apagar ficha</button></div></div>`:""}
   </form>`;
   const q=s=>el.querySelector(s), n=v=>v===""?"":+v;
   const setIcon=v=>{edIcon=v; q("#ed-av").innerHTML=avatar({nome:q("#ed-nome").value,icone:edIcon},72); q("#ed-icon-del").hidden=!edIcon;};
@@ -563,11 +591,7 @@ function renderEditor(p0){
     q("#ed-a-msg").innerHTML=`<p class="note">Soma dos atributos: <b class="${r.soma>ATTR_MAX_SUM?"badc":""}">${r.soma}</b> de ${ATTR_MAX_SUM}.</p>`+r.msgs.map(m=>`<div class="callout">${esc(m)}</div>`).join(""); };
   ATTRS.forEach(([k])=>q("#ed-a-"+k).addEventListener("input",attrCheck)); attrCheck();
   q("#ed-cancel").onclick=()=>{editing=false;if(!p0.id)selId=people[0]?.id||null;renderRoster();renderDetail();};
-  const del=q("#ed-del"); if(del) del.onclick=()=>{
-    $("ed-delwrap").innerHTML=`<span class="note">Tem certeza?</span><button type="button" class="btn" id="ed-delno">Não</button><button type="button" class="btn danger" id="ed-delyes">Sim, apagar</button>`;
-    $("ed-delno").onclick=()=>renderEditor(p0);
-    $("ed-delyes").onclick=async()=>{try{ if(db&&!local) await db.collection("personagens").doc(p0.id).delete(); else { people=people.filter(x=>x.id!==p0.id); persistLocal(); } selId=null;editing=false;setStatus("Ficha apagada.");renderRoster();renderDetail(); }catch(e){setStatus("Não deu para apagar: "+(e.message||e.code),true);}};
-  };
+  const del=q("#ed-del"); if(del) del.onclick=()=>pedirApagar(p0,$("ed-delwrap"),()=>renderEditor(p0));
   q("#ed").onsubmit=async ev=>{ev.preventDefault(); const data=collect(); if(!data.nome){q("#ed-nome").focus();setStatus("Dê um nome ao ninja antes de salvar.",true);return;}
     data.atualizado=new Date().toISOString(); q("#ed-save").disabled=true;
     { const known=new Set(ALL_TAL.map(([k])=>k)); Object.entries(p0.tal||{}).forEach(([k,v])=>{ if(v&&!known.has(k)) data.tal[k]=true; }); if(Array.isArray(p0.hbs)) data.hbs=p0.hbs; if(p0.build) data.build=p0.build; }
