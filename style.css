@@ -141,3 +141,22 @@ td.hl,th.hl{background:color-mix(in srgb,var(--accent) 14%,transparent)}
 .pchip button{all:unset;cursor:pointer;width:20px;height:20px;display:grid;place-items:center;border-radius:50%;font-weight:700}
 .pchip button:hover{background:var(--sunk)} .pchip button:focus-visible{outline:2px solid var(--accent)}
 @media (max-width:520px){.b-row{flex-direction:column;align-items:flex-start}.b-right{justify-content:flex-start}}
+
+/* ===== Visual novo: mais limpo e com cara de shinobi =====
+   Tudo aqui em baixo só muda a aparência. Para voltar ao visual antigo, é só apagar este bloco. */
+:root{--radius:14px;--shadow:0 1px 2px rgba(20,24,36,.05),0 6px 20px rgba(20,24,36,.06)}
+body{background:radial-gradient(1200px 400px at 10% -10%,color-mix(in srgb,var(--seal) 8%,transparent),transparent 70%),var(--bg)}
+header.top{padding:18px 20px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);margin-bottom:12px}
+h1{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+/* O "selo" vermelho antes do nome do site. */
+h1::before{content:"忍";display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:var(--seal);color:#fff;font-family:serif;font-size:26px;font-weight:700;flex:none;transform:rotate(-4deg)}
+h1 small{flex-basis:100%;margin-top:2px}
+.panel{border-radius:var(--radius);box-shadow:var(--shadow);padding:18px}
+.tabs{border-radius:10px}
+.tabs a{border-radius:8px;transition:background .15s,color .15s}
+.tabs a:hover{color:var(--fg)}
+.tabs a[aria-current="page"]{box-shadow:inset 0 -2px 0 var(--seal),0 1px 2px rgba(0,0,0,.08)}
+.menu-label{color:var(--seal)}
+.btn{border-radius:9px;transition:background .15s,transform .05s}
+.btn:active{transform:translateY(1px)}
+.status{padding-left:4px}
