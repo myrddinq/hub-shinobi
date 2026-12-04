@@ -163,6 +163,16 @@ td.hl,th.hl{background:color-mix(in srgb,var(--accent) 14%,transparent)}
       <aside class="panel stack">
         <div class="spread"><h3>Ninjas</h3><button class="btn" id="btn-new">+ Novo</button></div>
         <div class="roster" id="roster"><div class="empty">Nenhuma ficha ainda. Clique em “+ Novo” para cadastrar o primeiro ninja.</div></div>
+        <details class="box" id="bk"><summary>Backup das fichas</summary>
+          <div class="stack tight" style="margin-top:8px">
+            <p class="note">As fichas ficam só neste navegador. Guarde um backup para não perder nada ou para levar para outro computador.</p>
+            <div class="row"><button class="btn" id="bk-down">Baixar arquivo</button><button class="btn" id="bk-up">Abrir arquivo</button><input type="file" id="bk-file" accept=".json,application/json" hidden></div>
+            <div class="row"><button class="btn" id="bk-copy">Copiar backup</button></div>
+            <label class="f">Colar backup aqui<textarea id="bk-text" rows="3" placeholder="Cole o texto do backup e clique em Restaurar"></textarea></label>
+            <div class="row"><button class="btn primary" id="bk-restore">Restaurar backup</button></div>
+            <p class="note">Restaurar junta com o que já existe: ninjas iguais são trocados pela versão do backup, os outros continuam.</p>
+          </div>
+        </details>
       </aside>
       <main class="panel" id="detail"><div class="empty">Escolha um ninja na lista.</div></main>
     </div>
@@ -1055,7 +1065,7 @@ const ELEMS=["katon","futon","raiton","doton","suiton"];
 const RK_ORDER=["E","D","C","B","A","S","S+"];
 let BS={who:"",tab:"tal",tv:1,f:"all",q:"",hbf:"",open:"",sim:null,simOn:false,zero:{tal:{},hbs:[],tecnicas:[],build:{}}};
 try{const s=JSON.parse(localStorage.getItem("hub-build")||"{}"); ["who","tab","tv"].forEach(k=>{if(s[k]!=null)BS[k]=s[k];});}catch(e){}
-const bRemember=()=>{try{localStorage.setItem("hub-build",JSON.stringify({who:BS.who,tab:BS.tab,tv:BS.tv}));}catch(e){}};
+const bRemember=()=>{try{localStorage.setItem("hub-build",JSON.stringify({who:BS.who==="__link"?"":BS.who,tab:BS.tab,tv:BS.tv}));}catch(e){}};
 
 async function loadBuild(){
   try{ const d=await (await fetch("build.json")).json(); BD=d;
@@ -1076,6 +1086,7 @@ function ownHBs(p0){
 }
 function bPerson(){
   if(BS.who==="__zero") return {id:"__zero",nome:"Simulação do zero",attrs:{nin:2,tai:0,gen:0,int:1,for:0,vel:0,sta:1,sel:1},graduacao:"Genin",cla:"",...BS.zero};
+  if(BS.who==="__link"&&BS.link) return BS.link;
   return people.find(p=>p.id===BS.who)||null;
 }
 function bctx(p0){
@@ -1180,7 +1191,7 @@ function renderBuild(){
   if(!BD){ root.innerHTML=`<div class="panel empty">Carregando talentos e habilidades base…</div>`; return; }
   if(BD.erro){ root.innerHTML=`<div class="panel empty">Não deu para carregar os dados do fórum. Recarregue a página.</div>`; return; }
   if(!JH.size&&JDB.length) jutsuHBs();
-  if(BS.who!=="__zero"&&!people.some(p=>p.id===BS.who)) BS.who=people[0]?.id||"__zero";
+  if(BS.who!=="__zero"&&!(BS.who==="__link"&&BS.link)&&!people.some(p=>p.id===BS.who)) BS.who=people[0]?.id||"__zero";
   const p0=bPerson(); const pn=norm(p0);
   if(!BS.sim||BS.sim.of!==BS.who) BS.sim={of:BS.who,attrs:{...pn.attrs},grad:p0.graduacao||"Genin",cla:p0.cla||"",sec:{...pn.sec}};
   const X=bctx(p0);
@@ -1188,10 +1199,12 @@ function renderBuild(){
   const pts=(set,adv)=>[...set].map(s=>BTS.get(s)).filter(t=>t&&!!t.v===adv).reduce((a,t)=>a+t.c,0);
   const vT=pts(X.ownT,true), vP=pts(X.planT,true), dT=pts(X.ownT,false), dP=pts(X.planT,false);
   const planned=[...[...X.planT].map(s=>["tal",s,BTS.get(s)?.n||s]),...[...X.planH].map(s=>["hb",s,BHS.get(s)?.n||s]),...[...X.planJ].map(k=>["j",JMAP.get(k)?.[0]||k,JMAP.get(k)?.[0]||k])];
-  const opts=people.map(p=>`<option value="${esc(p.id)}"${p.id===BS.who?" selected":""}>${esc(p.nome||"Sem nome")}</option>`).join("")+`<option value="__zero"${BS.who==="__zero"?" selected":""}>Simulação do zero (não salva)</option>`;
+  const opts=people.map(p=>`<option value="${esc(p.id)}"${p.id===BS.who?" selected":""}>${esc(p.nome||"Sem nome")}</option>`).join("")+`<option value="__zero"${BS.who==="__zero"?" selected":""}>Simulação do zero (não salva)</option>`+(BS.link?`<option value="__link"${BS.who==="__link"?" selected":""}>Build do link: ${esc(BS.link.nome||"Sem nome")} (não salva)</option>`:"");
   const sim=BS.sim, simOn=BS.who==="__zero"||BS.simOn;
   let html=`<div class="panel stack">
-    <div class="spread"><h2>Planejador de build</h2><label class="f" style="min-width:220px">Ninja<select id="b-who">${opts}</select></label></div>
+    <div class="spread"><h2>Planejador de build</h2><div class="row" style="align-items:flex-end"><label class="f" style="min-width:220px">Ninja<select id="b-who">${opts}</select></label><button type="button" class="btn primary" id="b-share">Copiar link da build</button></div></div>
+    ${BS.shareUrl?`<div class="stack tight"><label class="f">Link desta build (já copiado; se não colar, copie daqui)<input id="b-share-url" readonly value="${esc(BS.shareUrl)}"></label></div>`:""}
+    ${BS.who==="__link"?`<div class="box stack tight" style="border:1px solid var(--accent);border-radius:8px;padding:10px 12px"><p><b>Você está vendo uma build que alguém compartilhou.</b> Pode mexer à vontade: nada aqui é salvo até você guardar.</p><div class="row"><button type="button" class="btn primary" id="b-keep">Guardar nas minhas fichas</button></div></div>`:""}
     <p class="note">Marque o que o ninja já tem e ponha no plano o que quer pegar. O hub confere os requisitos oficiais do fórum (lidos em ${esc(BD.data.split("-").reverse().join("/"))}) contando o que já está no plano, então dá para planejar em cadeia. Os requisitos das habilidades base vêm das quests do fórum; o que depende da staff (cenas, acesso a kinjutsu, “capacidade de usar”) aparece como “Conferir”.</p>
     <div class="stats">
       <div class="stat"><div class="k">Vantagens</div><div class="v">${vT}${vP?`<small> +${vP}</small>`:""}<small> pts</small></div><div class="s">${vP?"na ficha + no plano":"na ficha"}</div></div>
@@ -1272,6 +1285,7 @@ function renderBuild(){
 /* Ações */
 async function bSave(p0,patch){
   if(p0.id==="__zero"){ Object.assign(BS.zero,patch); renderBuild(); return; }
+  if(p0.id==="__link"){ Object.assign(BS.link,patch); BS.shareUrl=""; renderBuild(); return; }
   Object.assign(p0,patch); renderBuild(); if(local) persistLocal();
   if(db&&!local&&canWrite){ try{ patch.atualizado=new Date().toISOString(); await db.collection("personagens").doc(p0.id).update(patch); }
     catch(e){ if(e&&e.code==="invalid_argument") canWrite=false; setStatus("Não deu para salvar o plano: "+(e.message||e.code),true); } }
@@ -1290,6 +1304,9 @@ function bAct(act,kind,id){
 (function(){
   const root=$("b-root");
   root.addEventListener("click",e=>{
+    if(e.target.closest("#b-share")){ shareBuild(); return; }
+    if(e.target.closest("#b-keep")){ keepLinkBuild(); return; }
+    if(e.target.id==="b-share-url"){ e.target.select(); return; }
     const t=e.target.closest("[data-open],[data-act],[data-tab],[data-tv],[data-f],[data-seej]"); if(!t) return;
     if(t.dataset.open!=null){ BS.open=BS.open===t.dataset.open?"":t.dataset.open; renderBuild(); const el=root.querySelector(`[data-open="${CSS.escape(t.dataset.open)}"]`); if(el) el.focus(); return; }
     if(t.dataset.act){ bAct(t.dataset.act,t.dataset.k,t.dataset.id); return; }
@@ -1300,7 +1317,7 @@ function bAct(act,kind,id){
   });
   root.addEventListener("change",e=>{
     const t=e.target;
-    if(t.id==="b-who"){ BS.who=t.value; BS.open=""; BS.sim=null; bRemember(); renderBuild(); return; }
+    if(t.id==="b-who"){ BS.who=t.value; BS.open=""; BS.sim=null; BS.shareUrl=""; bRemember(); renderBuild(); return; }
     if(t.id==="b-simon"){ BS.simOn=t.checked; renderBuild(); return; }
     if(t.id==="b-hbf"){ BS.hbf=t.value; renderBuild(); return; }
     if(t.id==="b-grad"){ BS.sim.grad=t.value; renderBuild(); return; }
@@ -1310,6 +1327,98 @@ function bAct(act,kind,id){
   });
   let qt; root.addEventListener("input",e=>{ if(e.target.id!=="b-q") return; clearTimeout(qt); qt=setTimeout(()=>{ BS.q=e.target.value; renderBuild(); const i=$("b-q"); if(i){i.focus(); i.setSelectionRange(i.value.length,i.value.length);} },200); });
 })();
+
+/* ===== Compartilhar build por link =====
+   Ideia: a build vira um texto (JSON), o texto é "espremido" (compressão) e
+   vira letras seguras para URL (base64url). Quem abre o link faz o caminho de volta. */
+const B64=bytes=>{ let bin=""; for(const b of bytes) bin+=String.fromCharCode(b); return btoa(bin).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,""); };
+const UNB64=txt=>{ const bin=atob(txt.replace(/-/g,"+").replace(/_/g,"/")); return Uint8Array.from(bin,c=>c.charCodeAt(0)); };
+async function streamBytes(bytes,stream){ return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer()); }
+// Começa com "z" quando está comprimido e "j" quando não (navegadores antigos).
+async function packCode(obj){
+  const bytes=new TextEncoder().encode(JSON.stringify(obj));
+  if(window.CompressionStream){ try{ return "z"+B64(await streamBytes(bytes,new CompressionStream("deflate-raw"))); }catch(e){} }
+  return "j"+B64(bytes);
+}
+async function unpackCode(code){
+  let bytes=UNB64(code.slice(1));
+  if(code[0]==="z") bytes=await streamBytes(bytes,new DecompressionStream("deflate-raw"));
+  else if(code[0]!=="j") throw new Error("formato desconhecido");
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+// Só a lista de "no plano", limpa (texto curto, no máximo 200 de cada).
+function cleanBuild(b){ const out={}; ["tal","hb","j"].forEach(k=>{ if(Array.isArray(b?.[k])) out[k]=b[k].filter(x=>typeof x==="string").slice(0,200).map(x=>x.slice(0,80)); }); return out; }
+// O que vai no link: a ficha (sem foto) + o plano. Se a simulação está ligada, vai o que está simulado.
+function buildForLink(p0){
+  const f=sanitize(p0); f.hbs=ownHBs(p0).list; f.build=cleanBuild(p0.build);
+  if((BS.who==="__zero"||BS.simOn)&&BS.sim){ f.attrs={...BS.sim.attrs}; f.graduacao=BS.sim.grad; f.cla=BS.sim.cla; f.sec={...BS.sim.sec}; }
+  if(BS.who==="__zero") f.nome="Build do zero";
+  return {v:1,f};
+}
+async function copyText(txt){
+  try{ await navigator.clipboard.writeText(txt); return true; }
+  catch(e){ const t=document.createElement("textarea"); t.value=txt; t.style.position="fixed"; t.style.opacity="0"; document.body.appendChild(t); t.select();
+    let ok=false; try{ ok=document.execCommand("copy"); }catch(_){} t.remove(); return ok; }
+}
+async function shareBuild(){
+  const p0=bPerson(); if(!p0) return;
+  const code=await packCode(buildForLink(p0));
+  BS.shareUrl=location.origin+location.pathname+"?b="+code+"#build";
+  const ok=await copyText(BS.shareUrl);
+  renderBuild();
+  setStatus(ok?"Link copiado! Cole no fórum ou mande para alguém: quem abrir vê esta mesma build.":"Não deu para copiar sozinho. Copie o link na caixa do planejador.",!ok);
+}
+// Quando a página abre com ?b=..., mostra essa build no planejador.
+async function openSharedLink(){
+  const code=new URLSearchParams(location.search).get("b"); if(!code) return;
+  try{
+    const d=await unpackCode(code); if(!d||!d.f) throw new Error("vazio");
+    const f=sanitize(d.f); f.build=cleanBuild(d.f.build);
+    if(Array.isArray(d.f.hbs)) f.hbs=d.f.hbs.filter(x=>typeof x==="string").slice(0,8).map(x=>x.slice(0,60));
+    BS.link={...blank(),...f,id:"__link"}; BS.who="__link"; BS.sim=null; BS.open="";
+    if(location.hash!=="#build") location.hash="#build"; else renderBuild();
+    setStatus(`Abrindo a build compartilhada de ${f.nome||"um ninja"}.`);
+  }catch(e){ setStatus("Esse link de build está quebrado ou incompleto. Peça para a pessoa copiar de novo.",true); }
+}
+function keepLinkBuild(){
+  if(!BS.link) return;
+  if(!local){ setStatus("Só dá para guardar fichas quando elas ficam neste navegador.",true); return; }
+  const {id:_,...data}=BS.link; const id="local-"+Date.now();
+  people=people.filter(p=>!String(p.id).startsWith("exemplo")).concat([{id,...data}]); persistLocal();
+  BS.link=null; BS.who=id; BS.sim=null; BS.shareUrl=""; bRemember();
+  history.replaceState(null,"",location.pathname+"#build");   // tira o ?b= da barra de endereço
+  renderRoster(); renderBuild(); setStatus(`${data.nome||"Ninja"} foi guardado nas suas fichas.`);
+}
+
+/* ===== Backup das fichas (arquivo ou texto) ===== */
+function backupData(){ return {app:"hub-shinobi",versao:1,data:new Date().toISOString(),fichas:people.filter(p=>!String(p.id).startsWith("exemplo"))}; }
+function restoreBackup(txt){
+  if(!local){ setStatus("O backup só funciona quando as fichas ficam neste navegador.",true); return; }
+  let d; try{ d=JSON.parse(txt); }catch(e){ setStatus("Esse texto não é um backup do Hub Shinobi (não deu para ler).",true); return; }
+  const list=Array.isArray(d)?d:Array.isArray(d?.fichas)?d.fichas:null;
+  if(!list){ setStatus("Esse texto não é um backup do Hub Shinobi.",true); return; }
+  const ok=list.filter(p=>p&&typeof p==="object"&&!Array.isArray(p)&&(typeof p.nome==="string"||typeof p.id==="string"))
+    .filter(p=>!String(p.id||"").startsWith("exemplo"))
+    .map((p,i)=>({...p,id:typeof p.id==="string"&&p.id&&!p.id.startsWith("__")?p.id:"local-"+Date.now()+"-"+i}));
+  if(!ok.length){ setStatus("O backup não tem nenhuma ficha.",true); return; }
+  const ids=new Set(ok.map(p=>p.id));
+  people=people.filter(p=>!String(p.id).startsWith("exemplo")&&!ids.has(p.id)).concat(ok);
+  persistLocal(); selId=ok[0].id; editing=false; renderRoster(); renderDetail(); if(!$("view-build").hidden) renderBuild();
+  setStatus(`Backup restaurado: ${ok.length} ninja(s). Agora são ${people.length} no total.`);
+}
+$("bk-down").onclick=()=>{
+  const d=backupData(); if(!d.fichas.length){ setStatus("Ainda não tem fichas suas para salvar.",true); return; }
+  const url=URL.createObjectURL(new Blob([JSON.stringify(d,null,1)],{type:"application/json"}));
+  const a=document.createElement("a"); a.href=url; a.download=`hub-shinobi-backup-${d.data.slice(0,10)}.json`; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000); setStatus(`Arquivo de backup baixado com ${d.fichas.length} ninja(s).`);
+};
+$("bk-up").onclick=()=>$("bk-file").click();
+$("bk-file").onchange=async e=>{ const f=e.target.files[0]; e.target.value=""; if(!f) return; restoreBackup(await f.text()); };
+$("bk-copy").onclick=async()=>{
+  const d=backupData(); if(!d.fichas.length){ setStatus("Ainda não tem fichas suas para copiar.",true); return; }
+  const ok=await copyText(JSON.stringify(d)); setStatus(ok?`Backup copiado (${d.fichas.length} ninja(s)). Cole num lugar seguro, como um bloco de notas.`:"Não deu para copiar. Use “Baixar arquivo”.",!ok);
+};
+$("bk-restore").onclick=()=>{ const t=$("bk-text").value.trim(); if(!t){ setStatus("Cole o texto do backup na caixa primeiro.",true); return; } restoreBackup(t); $("bk-text").value=""; };
 
 /* ===== Ler ficha pelo favorito ou console ===== */
 const HUB_URL=location.origin+location.pathname;
@@ -1338,7 +1447,7 @@ addEventListener("message",e=>{
 /* ===== Dados compartilhados ===== */
 const LS_KEY="hubShinobi.fichas";
 function lsGet(){ try{ const v=JSON.parse(localStorage.getItem(LS_KEY)||"null"); return Array.isArray(v)?v:null; }catch(e){ return null; } }
-function persistLocal(){ if(!local) return; try{ localStorage.setItem(LS_KEY,JSON.stringify(people.filter(p=>!String(p.id).startsWith("exemplo")))); }catch(e){ setStatus("Não deu para guardar neste navegador (armazenamento bloqueado). Use Exportar para não perder as fichas.",true); } }
+function persistLocal(){ if(!local) return; try{ localStorage.setItem(LS_KEY,JSON.stringify(people.filter(p=>!String(p.id).startsWith("exemplo")))); }catch(e){ setStatus("Não deu para guardar neste navegador (armazenamento bloqueado). Use “Baixar arquivo” no Backup das fichas para não perder nada.",true); } }
 function useLocal(){ local=true; const saved=lsGet(); people=saved&&saved.length?saved:EXEMPLO.map(x=>({...x})); selId=people[0]?.id||null;
   setStatus(saved&&saved.length?`${people.length} ninja(s) salvos neste navegador.`:"As fichas ficam salvas só neste navegador. Crie a sua com + Novo ou importe do fórum.");
   renderRoster(); renderDetail(); }
@@ -1348,7 +1457,7 @@ async function boot(){
     const w=$("imp-link-w"), n=$("imp-link-note"); if(w) w.hidden=!MCP; if(n) n.hidden=!MCP; })();
   const timer=setTimeout(()=>setStatus("As fichas do grupo ainda não responderam. Confira a conexão; a página atualiza sozinha quando chegarem.",true),10000);
   try{db=await window.claude?.use?.("db");}catch(e){db=null;}
-  if(!db){clearTimeout(timer);useLocal();flushForum();return;}
+  if(!db){clearTimeout(timer);useLocal();flushForum();openSharedLink();return;}
   try{const u=await window.claude.use("user"); const w=u?await u.can("data.write"):null; if(w===false) canWrite=false;}catch(e){}
   db.collection("personagens").orderBy("nome").onSnapshot(snap=>{
     if(!snap.metadata.fromCache) clearTimeout(timer);
