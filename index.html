@@ -32,6 +32,10 @@ h3{font-family:var(--f-display);font-weight:600;font-size:17px;margin:0;text-tra
 .tabs{display:flex;gap:4px;background:var(--sunk);padding:4px;border-radius:8px;flex-wrap:wrap}
 .tabs a{padding:7px 14px;border-radius:6px;color:var(--muted);text-decoration:none;font-weight:600}
 .tabs a[aria-current="page"]{background:var(--panel);color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+/* Menu do topo: três grupos (Meu personagem, Combate, Consulta), cada um com um rótulo pequeno em cima das abas. */
+.menu{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end}
+.menu-group{display:flex;flex-direction:column;gap:4px}
+.menu-label{font-family:var(--f-display);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);padding-left:4px}
 .status{font-size:12px;color:var(--muted);margin-bottom:12px;min-height:18px}
 .status.bad{color:var(--seal)}
 .grid{display:grid;grid-template-columns:260px minmax(0,1fr);gap:16px;align-items:start}
@@ -148,12 +152,28 @@ td.hl,th.hl{background:color-mix(in srgb,var(--accent) 14%,transparent)}
 <div class="wrap">
   <header class="top">
     <h1>Hub Shinobi<small>O que cada ninja do grupo faz num turno, com as contas das regras do Dattebayo! RPG.</small></h1>
-    <nav class="tabs" aria-label="Seções">
-      <a href="#personagens" id="tab-personagens">Personagens</a>
-      <a href="#calculadora" id="tab-calculadora">Calculadora de golpe</a>
-      <a href="#sakki" id="tab-sakki">Sakki</a>
-      <a href="#build" id="tab-build">Planejador de build</a>
-      <a href="#tabelas" id="tab-tabelas">Tabelas</a>
+    <!-- Menu em 3 grupos. Cada link continua com o mesmo id e href, então o JS que troca de aba não muda. -->
+    <nav class="menu" aria-label="Seções">
+      <div class="menu-group" role="group" aria-labelledby="mg-personagem">
+        <span class="menu-label" id="mg-personagem">Meu personagem</span>
+        <div class="tabs">
+          <a href="#personagens" id="tab-personagens">Personagens</a>
+          <a href="#build" id="tab-build">Planejador de build</a>
+        </div>
+      </div>
+      <div class="menu-group" role="group" aria-labelledby="mg-combate">
+        <span class="menu-label" id="mg-combate">Combate</span>
+        <div class="tabs">
+          <a href="#calculadora" id="tab-calculadora">Calculadora de golpe</a>
+          <a href="#sakki" id="tab-sakki">Sakki</a>
+        </div>
+      </div>
+      <div class="menu-group" role="group" aria-labelledby="mg-consulta">
+        <span class="menu-label" id="mg-consulta">Consulta</span>
+        <div class="tabs">
+          <a href="#tabelas" id="tab-tabelas">Tabelas</a>
+        </div>
+      </div>
     </nav>
   </header>
   <div class="status" id="status">Carregando as fichas…</div>
