@@ -1305,3 +1305,23 @@ async function boot(){
   },err=>{clearTimeout(timer);setStatus("A conexão com as fichas caiu ("+err.code+"). Recarregue a página.",true);});
 }
 boot();
+
+// ===== Modo claro / escuro =====
+// Sem escolha salva, o site segue o tema do sistema (celular/computador).
+// Ao clicar no botão, a escolha fica guardada no navegador (localStorage).
+function temaAtual(){
+  const salvo=document.documentElement.dataset.theme;
+  if(salvo) return salvo;
+  return matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";
+}
+function mostrarBotaoTema(){
+  // O botão mostra para qual modo você VAI ao clicar.
+  $("btn-tema").textContent = temaAtual()==="dark" ? "☀️ Claro" : "🌙 Escuro";
+}
+$("btn-tema").addEventListener("click",()=>{
+  const novo = temaAtual()==="dark" ? "light" : "dark";
+  document.documentElement.dataset.theme = novo;
+  try{ localStorage.setItem("hub-tema",novo); }catch(e){}
+  mostrarBotaoTema();
+});
+mostrarBotaoTema();

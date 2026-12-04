@@ -4,9 +4,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="style.css">
+<!-- Aplica o tema salvo (claro/escuro) logo no começo, para a página não "piscar" com a cor errada. -->
+<script>try{var t=localStorage.getItem("hub-tema");if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
 
 <div class="wrap">
   <header class="top">
+    <button class="btn theme-toggle" id="btn-tema" type="button" aria-label="Trocar entre modo claro e escuro">🌙 Escuro</button>
     <h1>Hub Shinobi<small>O que cada ninja do grupo faz num turno, com as contas das regras do Dattebayo! RPG.</small></h1>
     <!-- Menu em 3 grupos. Cada link continua com o mesmo id e href, então o JS que troca de aba não muda. -->
     <nav class="menu" aria-label="Seções">
