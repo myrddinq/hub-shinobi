@@ -1,0 +1,23 @@
+# Configuração do Worker (a "ponte" entre o site e a IA).
+name = "hub-shinobi-ia"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+# Só estes sites podem usar a ponte (separe por vírgula).
+SITES_PERMITIDOS = "https://myrddinq.github.io,http://localhost:8000,http://127.0.0.1:8000"
+# De onde a ponte lê o catálogo de habilidades e talentos.
+CATALOGO_URL = "https://myrddinq.github.io/hub-shinobi/build.json"
+
+# Freio contra abuso: cada pessoa (IP) pode fazer até 4 perguntas por minuto.
+[[ratelimits]]
+name = "LIMITE"
+namespace_id = "1001"
+
+  [ratelimits.simple]
+  limit = 4
+  period = 60
+
+# A chave da IA NÃO fica aqui. Ela é guardada como segredo com:
+#   npx wrangler secret put ANTHROPIC_API_KEY
