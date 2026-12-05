@@ -27,7 +27,7 @@ const ATTRS=[["nin","Ninjutsu"],["tai","Taijutsu"],["gen","Genjutsu"],["int","In
 const SECS=[["katon","Katon","queimaduras +5/pt"],["futon","Fūton","sangramento +2/turno/pt"],["raiton","Raiton","ofensivas +10/pt"],["doton","Doton","defensivas +10/pt"],["suiton","Suiton","+5/pt com água externa"],["combate","Combate","golpes e taijutsu +5/pt"],["bukijutsu","Bukijutsu","ignora 3 de resist./pt"],["shuriken","Shurikenjutsu","+1 m de arremesso/pt"],["nagashi","Nagashi","nagashi +2/pt"],["yin","Yin","−2% custo yin/pt"],["yang","Yang","−2% custo yang/pt"],["fuin","Fūinjutsu","+1 potência a cada 5"],["kekkai","Kekkaijutsu","barreiras +15/pt"],["kanchi","Kanchi","+100 m de detecção/pt"]];
 const TAL=[
  ["Criação e corpo",[["grc","Grande Reserva de Chakra"],["gv","Grande Vitalidade"],["prodigio","Prodígio"],["instinto","Instinto Superior"],["calmo","Calmo"],["anatomista","Anatomista"]]],
- ["Combate",[["nagashi","Chakra Nagashi"],["kenjutsu","Perito em Kenjutsu"],["mestreArmas","Mestre das Armas"],["bomFaz","Bom no que faz"],["grandeNinja","Grande Ninja"],["equilibrado","Perfeitamente Equilibrado"],["rival","Rival"],["amor","Amor"],["sakki","Sakki"],["demonio","Demônio"]]],
+ ["Combate",[["nagashi","Chakra Nagashi"],["kenjutsu","Perito em Kenjutsu"],["mestreArmas","Mestre das Armas"],["bomFaz","Bom no que faz"],["equilibrado","Perfeitamente Equilibrado"],["rival","Rival"],["amor","Amor"],["sakki","Sakki"],["demonio","Demônio"]]],
  ["Maestrias (atributo 6)",[["mNin","Mestre em Ninjutsu"],["mTai","Mestre em Taijutsu"],["mGen","Mestre em Genjutsu"],["genio","Gênio"],["musculos","Músculos de Aço"],["rapido","Rápido"],["vitalidade","Vitalidade Lendária"],["mSelos","Mestre em Selos"]]],
  ["Desvantagens",[["arrogante","Arrogante"],["impaciente","Impaciente"],["ansioso","Ansioso"],["desatento","Desatento"],["assustado","Assustado"],["misericordioso","Misericordioso"],["egocentrico","Egocêntrico"],["subnutrido","Subnutrido"],["enfermo","Enfermo"],["cicatriz","Cicatriz"]]]
 ];
@@ -119,7 +119,7 @@ function tech(p0,t,d,opt){
   let pct=yy*per;
   if(T.bomFaz&&num(p.hbCount)===4&&!t.extra){pct+=10;}
   if(pct){custo=custo*(1-pct/100);cParts.push(`−${pct}%`);}
-  if(t.assinatura){custo=Math.max(0,custo-50);cParts.push("assinatura −50");}
+  if(t.assinatura){custo=Math.max(0,custo-40);cParts.push("assinatura −40");}
   custo=Math.ceil(custo);
   if(t.custo!==""&&t.custo!=null){custo=+t.custo;cParts.length=0;cParts.push("manual");}
   const manut=R.bplus(r)&&!gen?((T.mNin&&a.nin>=6&&!TAI_LIKE.has(tipo))?0:Math.ceil(custo*0.2)):0;
@@ -411,7 +411,6 @@ function renderPlanner(p,techs){
       ${p.habilidades.map((h,i)=>`<div class="row"><label class="c" style="flex:1;min-width:180px"><input type="checkbox" class="pl-hab" data-i="${i}"> ${esc(h.nome)}</label><label class="c note"><input type="checkbox" class="pl-habon" data-i="${i}"> já estava ativa</label></div>`).join("")}
       <div class="row"><label class="c note">Manipulações <input id="pl-man" type="number" min="0" value="0" style="width:56px"></label><label class="c note">CH por manipulação <input id="pl-manc" type="number" min="0" value="50" style="width:70px"></label></div>
       ${T.nagashi?`<label class="c note">Golpes com Chakra Nagashi <input id="pl-nag" type="number" min="0" value="0" style="width:56px"> (10 CH cada)</label>`:""}
-      ${T.grandeNinja?`<label class="c note">Grande Ninja: reforços <input id="pl-gn1" type="number" min="0" value="0" style="width:50px"> de +100 (25 CH) e <input id="pl-gn2" type="number" min="0" value="0" style="width:50px"> de +200 (60 CH), só do chakra extra</label>`:""}
       <label class="c"><input type="checkbox" id="pl-basic" checked> Dá golpes básicos neste turno</label>
       <label class="c"><input type="checkbox" id="pl-max"> Usa o máximo da Força ou da Velocidade</label>
       ${T.amor?`<label class="c"><input type="checkbox" id="pl-amor"> Usa Amor (+100 CH, uma vez por combate, para defender o par)</label>`:""}
@@ -433,8 +432,6 @@ function renderPlanner(p,techs){
     const man=Math.max(0,+q("#pl-man").value||0), manc=Math.max(0,+q("#pl-manc").value||0);
     if(man){ch+=man*manc; lines.push(`Manipulações: ${man} × ${manc}`); n+=Math.max(0,man-1);}
     const nag=q("#pl-nag")?Math.max(0,+q("#pl-nag").value||0):0; if(nag){ch+=10*nag;lines.push(`Chakra Nagashi: ${nag} × 10`);}
-    const gn1=q("#pl-gn1")?Math.max(0,+q("#pl-gn1").value||0):0, gn2=q("#pl-gn2")?Math.max(0,+q("#pl-gn2").value||0):0;
-    if(gn1||gn2){ch+=25*gn1+60*gn2;lines.push(`Grande Ninja: ${gn1}×25 + ${gn2}×60`);}
     const basic=q("#pl-basic").checked, max=q("#pl-max").checked, amor=q("#pl-amor")?.checked;
     const hp=+q("#pl-hp").value||0, chNow=(+q("#pl-ch").value||0)+(amor?100:0), stNow=+q("#pl-st").value||0, turn=Math.max(1,+q("#pl-turn").value||1);
     const w=wound(hp,d0.hp); const tired=stNow<=1?1:0;
@@ -619,7 +616,6 @@ function refreshAtk(){
   const T=P?.tal||{}; const o=[];
   if(T.nagashi) o.push(`<label class="c"><input type="checkbox" id="c-nag"> Chakra Nagashi (10 CH)</label>`);
   if(T.rival) o.push(`<label class="c"><input type="checkbox" id="c-rival"> Rival acertou antes (+50)</label>`);
-  if(T.grandeNinja) o.push(`<label class="c">Grande Ninja <select id="c-gn" style="width:auto"><option value="0">não</option><option value="100">+100 (25 CH)</option><option value="200">+200 (60 CH)</option></select></label>`);
   if(T.mestreArmas) o.push(`<label class="c">Mestre das Armas <input id="c-ma" type="number" min="0" max="50" step="10" value="0" style="width:70px"> de bônus</label>`);
   o.push(`<label class="c"><input type="checkbox" id="c-agua"> Tem água por perto (Suiton)</label>`);
   $("c-atkopts").innerHTML=o.join("");
@@ -643,13 +639,12 @@ function critText(kind,lv,dbl){
 function attackSide(A,dA,mv,W){
   const TA=A.tal, SA=A.sec, isT=mv.startsWith("t"), agua=$("c-agua")?.checked;
   const t=isT?tech(A,A.tecnicas[+mv.slice(1)],dA,{agua}):null;
-  const rival=$("c-rival")?.checked?50:0, gn=+($("c-gn")?.value||0), nag=$("c-nag")?.checked, ma=+($("c-ma")?.value||0);
+  const rival=$("c-rival")?.checked?50:0, nag=$("c-nag")?.checked, ma=+($("c-ma")?.value||0);
   const o={t,isT,gen:!!(t&&t.gen),steps:[],notes:[],costExtra:0,phys:false,kind:"contundente"};
   if(o.gen){ o.atk=t.atk; o.atkN=t.atkN; o.poder=t.poder; o.cost=t.custo; return o; }
   if(isT){
     let base=t.poder; o.steps.push(`Poder de ${t.nome}: ${t.parts.join(" · ")} = ${t.poder}`);
     if(rival){base+=rival;o.steps.push("Rival +50");}
-    if(gn){base+=gn;o.costExtra+=gn===100?25:60;o.steps.push(`Grande Ninja +${gn}`);}
     if(TAI_LIKE.has(t.tipo)&&W&&num(W.dano)){base+=num(W.dano);o.steps.push(`${W.nome} +${num(W.dano)}`);}
     if(nag&&(TAI_LIKE.has(t.tipo)||W)){const nb=10*(A.attrs.nin|0)+2*num(SA.nagashi);base+=nb;o.costExtra+=10;o.steps.push(`Chakra Nagashi +${nb}`);}
     o.base=base; o.atk=t.atk; o.atkN=t.atkN; o.cost=t.custo;
@@ -811,7 +806,7 @@ function renderTabelas(){
     ${tbSection("tb-sec","Atributos secundários","Bônus por ponto; máximo 10 cada.",
       tbl(["Atributo","Efeito por ponto","Com 10 pontos"],[["Katon","+5 nas queimaduras","+50/turno"],["Fūton","+2 de sangramento/turno; +0,5 m/s","+20/turno"],["Raiton","+10 nas ofensivas","+100"],["Doton","+10 nas defensivas","+100"],["Suiton","+1 m e +5 com água externa","+10 m e +50"],["Combate","+5 em golpes e taijutsus","+50"],["Bukijutsu","ignora 3 de resistência com a arma","ignora 30"],["Nagashi","+2 no Chakra Nagashi","+20"],["Kekkaijutsu","+15 nas barreiras","+150"],["Fūinjutsu","+1 de potência a cada 5","+2"],["Yin / Yang","−2% de custo","−20%"]],{num:false}))}
     ${tbSection("tb-vant","Vantagens que mudam custo ou dano","",
-      tbl(["Vantagem","Efeito"],[["Chakra Nagashi","10 CH por golpe: +10 por ponto de Ninjutsu na arma (Suiton +15, dura o turno)"],["Técnica Assinatura","−50 CH numa técnica Rank B+"],["Bom no que faz","4 HBs: −10% de custo; 3 HBs: +1 de potência"],["Perfeitamente Equilibrado","Yin = Yang: −2,5% por ponto"],["Grande Ninja","+100 por +25 CH, ou +200 por +60 CH (chakra extra)"],["Rival","+50 na próxima técnica depois que o rival acerta"],["Mestre das Armas","+10 por arma diferente usada, até +50"],["Mestre em Ninjutsu","potência +3%/ponto nos ninjutsus; manter custa só Vigor"],["Músculos de Aço","dano e resistência 15/ponto; +4% de potência nos taijutsus"],["Mestre em Genjutsu","+1 de potência; Kai contra B+ custa 2 de Vigor"],["Cicatriz","+50% de dano recebido na região"],["Subnutrido","−1 de Força e −6 no bônus de Força"]],{num:false}))}
+      tbl(["Vantagem","Efeito"],[["Chakra Nagashi","10 CH por golpe: +10 por ponto de Ninjutsu na arma (Suiton +15, dura o turno)"],["Técnica Assinatura","−40 CH numa técnica Rank B+"],["Bom no que faz","4 HBs: −10% de custo; 3 HBs: +1 de potência"],["Perfeitamente Equilibrado","Yin = Yang: −2,5% por ponto"],["Rival","+50 na próxima técnica depois que o rival acerta"],["Mestre das Armas","+10 por arma diferente usada, até +50"],["Mestre em Ninjutsu","potência +3%/ponto nos ninjutsus; manter custa só Vigor"],["Músculos de Aço","dano e resistência 15/ponto; +4% de potência nos taijutsus"],["Mestre em Genjutsu","+1 de potência; Kai contra B+ custa 2 de Vigor"],["Cicatriz","+50% de dano recebido na região"],["Subnutrido","−1 de Força e −6 no bônus de Força"]],{num:false}))}
     </div>`;
     root.querySelectorAll("[data-go]").forEach(a=>a.onclick=e=>{e.preventDefault(); const t=$(a.dataset.go); if(t) t.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});});
     ["tq-tipo","tq-rank","tq-nin","tq-tai","tq-gen","tq-for","tq-bonus"].forEach(id=>$(id).addEventListener("input",tqCalc));
