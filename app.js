@@ -119,7 +119,7 @@ function tech(p0,t,d,opt){
   let pct=yy*per;
   if(T.bomFaz&&num(p.hbCount)===4&&!t.extra){pct+=10;}
   if(pct){custo=custo*(1-pct/100);cParts.push(`−${pct}%`);}
-  if(t.assinatura){custo=Math.max(0,custo-50);cParts.push("assinatura −50");}
+  if(t.assinatura){custo=Math.max(0,custo-40);cParts.push("assinatura −40");}
   custo=Math.ceil(custo);
   if(t.custo!==""&&t.custo!=null){custo=+t.custo;cParts.length=0;cParts.push("manual");}
   const manut=R.bplus(r)&&!gen?((T.mNin&&a.nin>=6&&!TAI_LIKE.has(tipo))?0:Math.ceil(custo*0.2)):0;
@@ -787,7 +787,7 @@ function renderTabelas(){
     ${tbSection("tb-sec","Atributos secundários","Bônus por ponto; máximo 10 cada.",
       tbl(["Atributo","Efeito por ponto","Com 10 pontos"],[["Katon","+5 nas queimaduras","+50/turno"],["Fūton","+2 de sangramento/turno; +0,5 m/s","+20/turno"],["Raiton","+10 nas ofensivas","+100"],["Doton","+10 nas defensivas","+100"],["Suiton","+1 m e +5 com água externa","+10 m e +50"],["Combate","+5 em golpes e taijutsus","+50"],["Bukijutsu","ignora 3 de resistência com a arma","ignora 30"],["Nagashi","+2 no Chakra Nagashi","+20"],["Kekkaijutsu","+15 nas barreiras","+150"],["Fūinjutsu","+1 de potência a cada 5","+2"],["Yin / Yang","−2% de custo","−20%"]],{num:false}))}
     ${tbSection("tb-vant","Vantagens que mudam custo ou dano","",
-      tbl(["Vantagem","Efeito"],[["Chakra Nagashi","10 CH por golpe: +10 por ponto de Ninjutsu na arma (Suiton +15, dura o turno)"],["Técnica Assinatura","−50 CH numa técnica Rank B+"],["Bom no que faz","4 HBs: −10% de custo; 3 HBs: +1 de potência"],["Perfeitamente Equilibrado","Yin = Yang: −2,5% por ponto"],["Grande Ninja","+100 por +25 CH, ou +200 por +60 CH (chakra extra)"],["Rival","+50 na próxima técnica depois que o rival acerta"],["Mestre das Armas","+10 por arma diferente usada, até +50"],["Mestre em Ninjutsu","potência +3%/ponto nos ninjutsus; manter custa só Vigor"],["Músculos de Aço","dano e resistência 15/ponto; +4% de potência nos taijutsus"],["Mestre em Genjutsu","+1 de potência; Kai contra B+ custa 2 de Vigor"],["Cicatriz","+50% de dano recebido na região"],["Subnutrido","−1 de Força e −6 no bônus de Força"]],{num:false}))}
+      tbl(["Vantagem","Efeito"],[["Chakra Nagashi","10 CH por golpe: +10 por ponto de Ninjutsu na arma (Suiton +15, dura o turno)"],["Técnica Assinatura","−40 CH numa técnica Rank B+"],["Bom no que faz","4 HBs: −10% de custo; 3 HBs: +1 de potência"],["Perfeitamente Equilibrado","Yin = Yang: −2,5% por ponto"],["Grande Ninja","+100 por +25 CH, ou +200 por +60 CH (chakra extra)"],["Rival","+50 na próxima técnica depois que o rival acerta"],["Mestre das Armas","+10 por arma diferente usada, até +50"],["Mestre em Ninjutsu","potência +3%/ponto nos ninjutsus; manter custa só Vigor"],["Músculos de Aço","dano e resistência 15/ponto; +4% de potência nos taijutsus"],["Mestre em Genjutsu","+1 de potência; Kai contra B+ custa 2 de Vigor"],["Cicatriz","+50% de dano recebido na região"],["Subnutrido","−1 de Força e −6 no bônus de Força"]],{num:false}))}
     </div>`;
     root.querySelectorAll("[data-go]").forEach(a=>a.onclick=e=>{e.preventDefault(); const t=$(a.dataset.go); if(t) t.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});});
     ["tq-tipo","tq-rank","tq-nin","tq-tai","tq-gen","tq-for","tq-bonus"].forEach(id=>$(id).addEventListener("input",tqCalc));

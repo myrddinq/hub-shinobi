@@ -12,7 +12,7 @@ Calculadora e fichas para o **Dattebayo! RPG** (fórum de Naruto em dattebayo.ni
   2. Entre na sua ficha no dattebayo.ninja (logado) e clique no favorito. O hub abre com os dados preenchidos; confira e clique em **Salvar**.
   3. Sem barra de favoritos: use **Copiar script do console**, abra a ficha, aperte F12 → Console, cole e aperte Enter.
 - **Assistente de build (IA):** fica embaixo do Planejador de build. Avisa na hora quando passa de 6 habilidades base e responde perguntas sobre a build. Para ligar a IA, siga `worker/LEIA-ME.md`.
-- Os dados das regras (`build.json`, `jutsus.json`) foram lidos de dattebayo.ninja em 07/11/2026 e podem estar desatualizados.
+- Os dados das regras (`build.json`, `jutsus.json`) foram lidos de dattebayo.ninja em 05/12/2026. Para atualizar, veja **Atualizar os dados do fórum** abaixo.
 
 ## Como o código está organizado
 
@@ -22,5 +22,20 @@ Calculadora e fichas para o **Dattebayo! RPG** (fórum de Naruto em dattebayo.ni
 - `assistente.js`: o assistente de build com IA (embaixo do Planejador).
 - `worker/`: a ponte com a IA, que roda no Cloudflare (veja `worker/LEIA-ME.md`).
 - `build.json` e `jutsus.json`: os dados das regras.
+- `ferramentas/`: o script que atualiza esses dados lendo o fórum.
+
+## Atualizar os dados do fórum
+
+Quando o fórum mudar (vantagem nova, técnica nova, quest nova…), dá para atualizar tudo de uma vez:
+
+1. Instale o [Node.js](https://nodejs.org) (versão 18 ou mais nova).
+2. Abra o terminal na pasta do projeto e rode:
+   ```
+   node ferramentas/atualizar-dados.js
+   ```
+3. O script lê as páginas públicas do fórum (talentos, habilidades base, técnicas e quests), reescreve `build.json` e `jutsus.json` e mostra um resumo do que entrou, saiu e mudou.
+4. Leia os **Avisos** do resumo, confira o site e publique.
+
+Dicas: `--simular` mostra o resumo sem gravar nada. Os resumos escritos à mão (como o texto "Na página da habilidade") são mantidos enquanto o texto do fórum não mudar.
 
 Projeto de fã, sem ligação oficial com o Dattebayo! RPG.
