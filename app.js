@@ -166,7 +166,7 @@ const RNG={C:"Curto 0-5m",M:"Médio 5-10m",L:"Longo 10m+"};
 function fromDB(r){ return {nome:r[0],rank:R.ranks.includes(r[1])?r[1]:"C",tipo:TIPOS.includes(r[2])?r[2]:"Ninjutsu",classe:{O:"Ofensivo",D:"Defensivo",S:"Suplementar"}[(r[3]||"O")[0]]||"Ofensivo",elem:r[5]==="KG"?"Kekkei Genkai":(ELEM.includes(r[5])?r[5]:"—"),alcance:[...new Set((r[4]||"").split(""))].map(x=>RNG[x]).filter(Boolean).join(" · "),natureza:r[6]==="y"?"yin":r[6]==="Y"?"yang":"auto"}; }
 function jinfo(nome){ return JMAP.get(nkey(nome)); }
 async function loadJDB(){
-  try{ const r=await fetch("jutsus.json"); const d=await r.json(); JDB=Array.isArray(d.j)?d.j:[]; JDB.forEach(x=>JMAP.set(nkey(x[0]),x)); JH.clear(); if(!$("view-build").hidden) renderBuild();
+  try{ const r=await fetch("jutsus.json",{cache:"no-cache"}); const d=await r.json(); JDB=Array.isArray(d.j)?d.j:[]; JDB.forEach(x=>JMAP.set(nkey(x[0]),x)); JH.clear(); if(!$("view-build").hidden) renderBuild();
     $("jdb-list").innerHTML=JDB.map(x=>`<option value="${esc(x[0])}">${esc(x[1]+" · "+x[2]+" · "+x[7])}</option>`).join("");
     if(!editing&&selId) renderDetail(); const m=$("ed-jmsg"); if(m) m.textContent=`${JDB.length} técnicas do fórum disponíveis.`;
   }catch(e){ JDB=[]; }
@@ -864,7 +864,7 @@ try{const s=JSON.parse(localStorage.getItem("hub-build")||"{}"); ["who","tab","t
 const bRemember=()=>{try{localStorage.setItem("hub-build",JSON.stringify({who:BS.who==="__link"?"":BS.who,tab:BS.tab,tv:BS.tv}));}catch(e){}};
 
 async function loadBuild(){
-  try{ const d=await (await fetch("build.json")).json(); BD=d;
+  try{ const d=await (await fetch("build.json",{cache:"no-cache"})).json(); BD=d;
     d.t.forEach(t=>{BTN.set(nkey(t.n),t);BTS.set(t.s,t);});
     d.h.forEach(h=>{BHN.set(nkey(h.n),h);BHS.set(h.s,h); h.j.forEach(([n,r])=>{ if(!JREQ.has(nkey(n))) JREQ.set(nkey(n),r); });});
   }catch(e){ BD={t:[],h:[],erro:true}; }
