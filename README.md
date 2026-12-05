@@ -38,4 +38,12 @@ Quando o fórum mudar (vantagem nova, técnica nova, quest nova…), dá para at
 
 Dicas: `--simular` mostra o resumo sem gravar nada. Os resumos escritos à mão (como o texto "Na página da habilidade") são mantidos enquanto o texto do fórum não mudar.
 
+## Mudou o código? Troque a "versão"
+
+O navegador guarda uma cópia do `app.js`, `style.css` e `assistente.js` para abrir o site mais rápido. Por isso, às vezes ele mostra a versão antiga mesmo depois de publicar.
+
+Para evitar isso, no `index.html` esses arquivos têm um `?v=...` no fim (por exemplo `app.js?v=20261205a`). Sempre que mudar um deles, troque esse número nas três linhas (pode ser a data do dia). O navegador vê um nome "novo" e baixa a versão nova.
+
+Se mesmo assim a mudança não aparecer, aperte **Ctrl + F5** (ou **Ctrl + Shift + R**) para recarregar sem a cópia guardada.
+
 Projeto de fã, sem ligação oficial com o Dattebayo! RPG.
