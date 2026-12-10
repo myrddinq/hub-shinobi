@@ -3,7 +3,7 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="style.css?v=20261210a">
+<link rel="stylesheet" href="style.css?v=20261210b">
 <!-- Aplica o tema salvo (claro/escuro) logo no começo, para a página não "piscar" com a cor errada. -->
 <script>try{var t=localStorage.getItem("hub-tema");if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
 
@@ -25,6 +25,7 @@
         <div class="tabs">
           <a href="#calculadora" id="tab-calculadora">Calculadora de golpe</a>
           <a href="#sakki" id="tab-sakki">Sakki</a>
+          <a href="#npc" id="tab-npc">Gerador de NPC</a>
         </div>
       </div>
       <div class="menu-group" role="group" aria-labelledby="mg-consulta">
@@ -109,6 +110,9 @@
       <div class="panel stack" id="s-out"></div>
     </div>
   </section>
+  <section id="view-npc" hidden>
+    <div class="stack" id="npc-root"></div>
+  </section>
   <section id="view-build" hidden>
     <div class="stack" id="b-root"></div>
     <div class="stack" id="ia-root" style="margin-top:16px"></div>
@@ -122,8 +126,9 @@
 </div>
 
 <datalist id="jdb-list"></datalist>
-<script src="app.js?v=20261210a"></script>
-<script src="assistente.js?v=20261210a"></script>
-<script src="clas.js?v=20261210a"></script>
+<script src="app.js?v=20261210b"></script>
+<script src="assistente.js?v=20261210b"></script>
+<script src="clas.js?v=20261210b"></script>
+<script src="npc.js?v=20261210b"></script>
 
 </body></html>
