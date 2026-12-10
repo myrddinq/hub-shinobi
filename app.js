@@ -166,7 +166,7 @@ const RNG={C:"Curto 0-5m",M:"Médio 5-10m",L:"Longo 10m+"};
 function fromDB(r){ return {nome:r[0],rank:R.ranks.includes(r[1])?r[1]:"C",tipo:TIPOS.includes(r[2])?r[2]:"Ninjutsu",classe:{O:"Ofensivo",D:"Defensivo",S:"Suplementar"}[(r[3]||"O")[0]]||"Ofensivo",elem:r[5]==="KG"?"Kekkei Genkai":(ELEM.includes(r[5])?r[5]:"—"),alcance:[...new Set((r[4]||"").split(""))].map(x=>RNG[x]).filter(Boolean).join(" · "),natureza:r[6]==="y"?"yin":r[6]==="Y"?"yang":"auto"}; }
 function jinfo(nome){ return JMAP.get(nkey(nome)); }
 async function loadJDB(){
-  try{ const r=await fetch("jutsus.json",{cache:"no-cache"}); const d=await r.json(); JDB=Array.isArray(d.j)?d.j:[]; JDB.forEach(x=>JMAP.set(nkey(x[0]),x)); JH.clear(); if(!$("view-build").hidden) renderBuild(); if(!$("view-clas").hidden&&typeof renderClas==="function") renderClas();
+  try{ const r=await fetch("jutsus.json",{cache:"no-cache"}); const d=await r.json(); JDB=Array.isArray(d.j)?d.j:[]; JDB.forEach(x=>JMAP.set(nkey(x[0]),x)); JH.clear(); if(!$("view-build").hidden) renderBuild(); if(!$("view-clas").hidden&&typeof renderClas==="function") renderClas(); if(!$("view-npc").hidden&&typeof renderNPC==="function") renderNPC();
     $("jdb-list").innerHTML=JDB.map(x=>`<option value="${esc(x[0])}">${esc(x[1]+" · "+x[2]+" · "+x[7])}</option>`).join("");
     if(!editing&&selId) renderDetail(); const m=$("ed-jmsg"); if(m) m.textContent=`${JDB.length} técnicas do fórum disponíveis.`;
   }catch(e){ JDB=[]; }
@@ -283,11 +283,11 @@ const EXEMPLO=[{id:"exemplo-1",nome:"Exemplo: Uchiha Chihiro",jogador:"exemplo",
   habilidades:[{nome:"Sharingan (1 tomoe)",ativ:20,turno:20,percep:4,apt:0}],tecnicas:[{nome:"Katon: Gōkakyū no Jutsu",rank:"C",tipo:"Ninjutsu",elem:"Katon",classe:"Ofensivo",alcance:"Curto 0-5m"}]}];
 
 /* ===== Rotas ===== */
-const VIEWS=["personagens","calculadora","sakki","build","tabelas","clas"];
+const VIEWS=["personagens","calculadora","sakki","build","tabelas","clas","npc"];
 function route(){
   const h=(location.hash||"#personagens").slice(1); const v=VIEWS.includes(h)?h:"personagens";
   VIEWS.forEach(x=>{$("view-"+x).hidden=x!==v; $("tab-"+x).setAttribute("aria-current",x===v?"page":"false");});
-  if(v==="calculadora") renderCalc(); if(v==="sakki") renderSakki(); if(v==="tabelas") renderTabelas(); if(v==="build") renderBuild(); if(v==="clas"&&typeof renderClas==="function") renderClas();
+  if(v==="calculadora") renderCalc(); if(v==="sakki") renderSakki(); if(v==="tabelas") renderTabelas(); if(v==="build") renderBuild(); if(v==="clas"&&typeof renderClas==="function") renderClas(); if(v==="npc"&&typeof renderNPC==="function") renderNPC();
 }
 addEventListener("hashchange",route);
 
@@ -869,7 +869,7 @@ async function loadBuild(){
     d.h.forEach(h=>{BHN.set(nkey(h.n),h);BHS.set(h.s,h); h.j.forEach(([n,r])=>{ if(!JREQ.has(nkey(n))) JREQ.set(nkey(n),r); });});
   }catch(e){ BD={t:[],h:[],erro:true}; }
   if(!$("view-build").hidden) renderBuild();
-  if(!$("view-clas").hidden&&typeof renderClas==="function") renderClas();
+  if(!$("view-clas").hidden&&typeof renderClas==="function") renderClas(); if(!$("view-npc").hidden&&typeof renderNPC==="function") renderNPC();
 }
 function jutsuHBs(){ JH.clear(); JDB.forEach(r=>JH.set(nkey(r[0]),String(r[7]||"").split("/").map(s=>s.trim()).filter(Boolean))); }
 
