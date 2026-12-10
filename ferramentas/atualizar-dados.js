@@ -194,6 +194,10 @@ function montar(bruto, antigo) {
     // "rq" é um resumo escrito à mão. Se o texto do fórum mudou (ou é habilidade nova), usa o do fórum.
     o.rq = v && v.rq && (v.rqf === undefined || v.rqf === rqf) ? v.rq : rqf;
     o.rqf = rqf;
+    // Textos oficiais da página (Descrição, Efeitos…), menos Requisitos, que já fica em rqf.
+    // O guia de clãs (clas.js) mostra esses textos no cartão de cada habilidade base.
+    const tx = Object.fromEntries(Object.entries(x.secoes).filter(([k, t]) => k !== "Requisitos" && t));
+    if (Object.keys(tx).length) o.tx = tx; else if (v && v.tx) o.tx = v.tx;
     // Técnicas desta habilidade, com os requisitos de cada uma
     const velhasJ = new Map((v ? v.j : []).map(([n, r]) => [chave(n), r]));
     o.j = x.jutsus.map(j => {

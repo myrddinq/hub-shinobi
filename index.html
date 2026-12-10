@@ -3,7 +3,7 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="style.css?v=20261205a">
+<link rel="stylesheet" href="style.css?v=20261210a">
 <!-- Aplica o tema salvo (claro/escuro) logo no começo, para a página não "piscar" com a cor errada. -->
 <script>try{var t=localStorage.getItem("hub-tema");if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
 
@@ -30,6 +30,7 @@
       <div class="menu-group" role="group" aria-labelledby="mg-consulta">
         <span class="menu-label" id="mg-consulta">Consulta</span>
         <div class="tabs">
+          <a href="#clas" id="tab-clas">Clãs e sinergias</a>
           <a href="#tabelas" id="tab-tabelas">Tabelas</a>
         </div>
       </div>
@@ -112,13 +113,17 @@
     <div class="stack" id="b-root"></div>
     <div class="stack" id="ia-root" style="margin-top:16px"></div>
   </section>
+  <section id="view-clas" hidden>
+    <div class="stack" id="cl-root"></div>
+  </section>
   <section id="view-tabelas" hidden>
     <div class="stack" id="tb-root"></div>
   </section>
 </div>
 
 <datalist id="jdb-list"></datalist>
-<script src="app.js?v=20261205a"></script>
-<script src="assistente.js?v=20261205a"></script>
+<script src="app.js?v=20261210a"></script>
+<script src="assistente.js?v=20261210a"></script>
+<script src="clas.js?v=20261210a"></script>
 
 </body></html>

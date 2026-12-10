@@ -164,3 +164,8 @@ h1 small{flex-basis:100%;margin-top:2px}
 header.top{position:relative}
 .theme-toggle{position:absolute;top:16px;right:16px;font-size:13px;padding:6px 12px}
 .apagar-box p{margin:0 0 8px}
+/* Guia de clãs e sinergias */
+.cl-sin{margin:0;padding-left:18px;display:grid;gap:6px}
+.cl-sin li{line-height:1.45}
+#cl-det .qcard .chips{margin:2px 0}
+#cl-det td{vertical-align:top}
