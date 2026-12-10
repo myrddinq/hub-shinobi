@@ -9,6 +9,8 @@ compatibility_flags = ["nodejs_compat"]
 SITES_PERMITIDOS = "https://myrddinq.github.io,http://localhost:8000,http://127.0.0.1:8000"
 # De onde a ponte lê o catálogo de habilidades e talentos.
 CATALOGO_URL = "https://myrddinq.github.io/hub-shinobi/build.json"
+# De onde a ponte lê as regras do fórum (o arquivo regras/regras.md do site).
+REGRAS_URL = "https://myrddinq.github.io/hub-shinobi/regras/regras.md"
 
 # Freio contra abuso: cada pessoa (IP) pode fazer até 4 perguntas por minuto.
 [[ratelimits]]
@@ -20,4 +22,4 @@ namespace_id = "1001"
   period = 60
 
 # A chave da IA NÃO fica aqui. Ela é guardada como segredo com:
-#   npx wrangler secret put ANTHROPIC_API_KEY
+#   npx wrangler secret put GEMINI_API_KEY

@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import ponte from "../src/index.js";
 
 const catalogo = readFileSync(new URL("../../build.json", import.meta.url), "utf8");
-let servidor, base, ultimoPedido, respostaFalsa;
+let servidor, base, ultimoPedido, respostaFalsa, regras = "", erroFalso = 0;
 
 before(async () => {
   servidor = http.createServer((req, res) => {
@@ -15,6 +15,11 @@ before(async () => {
     req.on("data", (c) => (dados += c));
     req.on("end", () => {
       if (req.url === "/build.json") return res.end(catalogo);
+      if (req.url === "/regras.md") {
+        if (!regras) { res.statusCode = 404; return res.end("não achei"); }
+        return res.end(regras);
+      }
+      if (erroFalso) { res.statusCode = erroFalso; res.setHeader("Content-Type", "application/json"); return res.end(JSON.stringify({ error: { code: erroFalso, message: "x" } })); }
       ultimoPedido = { url: req.url, headers: req.headers, body: JSON.parse(dados) };
       res.setHeader("Content-Type", "application/json");
       res.end(JSON.stringify(respostaFalsa));
@@ -29,15 +34,15 @@ const SITE = "https://myrddinq.github.io";
 const env = () => ({
   SITES_PERMITIDOS: `${SITE},http://localhost:8000`,
   CATALOGO_URL: `${base}/build.json`,
-  ANTHROPIC_API_KEY: "chave-de-teste",
-  ANTHROPIC_BASE_URL: base,
+  REGRAS_URL: `${base}/regras.md`,
+  GEMINI_API_KEY: "chave-de-teste",
+  GEMINI_BASE_URL: base,
 });
 const pedir = (corpo, origem = SITE) =>
   new Request("https://ponte.exemplo/", { method: "POST", headers: { Origin: origem, "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
-const ok = (texto, stop = "end_turn") => ({
-  id: "msg_1", type: "message", role: "assistant", model: "claude-opus-5-5",
-  content: [{ type: "text", text: texto }], stop_reason: stop, stop_sequence: null,
-  usage: { input_tokens: 1, output_tokens: 1 },
+const ok = (texto, status = "completed") => ({
+  id: "int_1", status, model: "gemini-3.8-flash",
+  steps: [{ type: "model_output", content: texto ? [{ type: "text", text: texto }] : [] }],
 });
 
 test("recusa site de fora", async () => {
@@ -62,19 +67,36 @@ test("manda ficha, pergunta e catálogo para a IA e devolve a resposta", async (
   assert.equal(r.status, 200);
   assert.deepEqual(await r.json(), { resposta: "Tire Fūton e pegue Mokuton.", cortada: false });
   const b = ultimoPedido.body;
-  assert.equal(b.model, "claude-opus-5-5");
-  assert.equal(b.fallbacks, "default");
-  assert.match(ultimoPedido.headers["anthropic-beta"], /server-side-fallback-2026-07-01/);
-  assert.equal(b.system[1].cache_control.type, "ephemeral");
-  assert.match(b.system[1].text, /Mokuton/);
-  assert.match(b.messages[0].content, /Faltou vaga para Mokuton/);
-  assert.match(b.messages[0].content, /"nome":"Teste"/);
+  assert.match(ultimoPedido.url, /interactions/);
+  assert.equal(b.model, "gemini-3.8-flash");
+  assert.equal(b.store, false);
+  assert.match(b.system_instruction, /Mokuton/); // catálogo
+  assert.match(b.system_instruction, /ainda não foi colocado/); // sem regras ainda
+  assert.match(JSON.stringify(b.input), /Faltou vaga para Mokuton/);
+  assert.match(JSON.stringify(b.input), /\\"nome\\":\\"Teste\\"/);
 });
 
-test("avisa quando a IA recusa", async () => {
-  respostaFalsa = ok("", "refusal");
+test("usa o arquivo de regras do fórum quando ele existe", async () => {
+  regras = "Regra 42: ninguém tem mais de 6 habilidades base.";
+  const mod = await import("../src/index.js?regras");
+  respostaFalsa = ok("ok");
+  await mod.default.fetch(pedir({ pergunta: "oi" }), env());
+  assert.match(ultimoPedido.body.system_instruction, /REGRAS DO FÓRUM[\s\S]*Regra 42/);
+  regras = "";
+});
+
+test("avisa quando a IA não manda texto", async () => {
+  respostaFalsa = ok("");
   const r = await ponte.fetch(pedir({ pergunta: "algo" }), env());
-  assert.match((await r.json()).erro, /não quis responder/);
+  assert.match((await r.json()).erro, /não mandou resposta/);
+});
+
+test("avisa quando acaba o limite grátis do Gemini", async () => {
+  erroFalso = 429;
+  const r = await ponte.fetch(pedir({ pergunta: "algo" }), env());
+  erroFalso = 0;
+  assert.equal(r.status, 429);
+  assert.match((await r.json()).erro, /limite grátis/);
 });
 
 test("aplica o limite por pessoa", async () => {
