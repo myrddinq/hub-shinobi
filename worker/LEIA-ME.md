@@ -1,59 +1,113 @@
-# Ponte do assistente de IA
+# Como ligar o assistente de IA (Gemini)
 
-O site do Hub Shinobi fica no GitHub Pages. Tudo que está lá qualquer pessoa consegue ler.
-A chave da IA é como a senha do seu cartão: se ficar no site, alguém copia e gasta.
-Por isso existe esta **ponte** (um "Worker" do Cloudflare, grátis):
+O site fica no GitHub Pages, e lá **qualquer pessoa consegue ler tudo**. A chave da IA é como a
+senha do seu cartão: se ficar no site, alguém copia e usa. Por isso existe esta **ponte**, um
+pequeno programa grátis no Cloudflare que guarda a chave escondida:
 
 ```
-site (GitHub Pages)  →  ponte (Cloudflare, guarda a chave)  →  IA (Claude)
+site (GitHub Pages)  →  ponte (Cloudflare, guarda a chave)  →  IA (Gemini, do Google)
 ```
 
-A ponte também protege o seu bolso:
-- só aceita pedidos vindos do seu site;
-- cada pessoa pode fazer no máximo 4 perguntas por minuto;
-- a pergunta tem no máximo 800 letras.
+A ponte também protege a sua cota grátis: só aceita pedidos do seu site, deixa cada pessoa fazer
+no máximo 4 perguntas por minuto e aceita perguntas de até 800 letras.
 
-## Como ligar (uma vez só)
+> **A assinatura Gemini Pro não serve aqui.** Ela é para usar o Gemini no app e no site do Google.
+> Para um programa usar o Gemini, você precisa de uma **chave de API**, que é outra coisa e tem
+> um plano grátis.
 
-Você precisa do Node.js instalado.
+---
 
-1. **Conta na Anthropic (a empresa da IA):** entre em https://platform.claude.com, crie a conta,
-   coloque um pouco de crédito e crie uma chave (API key). Guarde a chave, ela começa com `sk-ant-`.
-   Dica: em "Limits" dá para pôr um limite de gasto por mês.
-2. **Conta no Cloudflare:** crie grátis em https://dash.cloudflare.com.
-3. No terminal, dentro desta pasta (`worker`):
+## Passo 1: pegar a chave do Gemini (grátis)
+
+1. Entre em **https://aistudio.google.com** com a sua conta Google.
+2. No menu, clique em **Get API key** (Obter chave de API).
+3. Clique em **Create API key** (Criar chave de API).
+4. Copie a chave (um texto comprido que começa com `AIza`). **Não mande para ninguém** e não
+   cole no site nem no GitHub.
+
+## Passo 2: criar a conta no Cloudflare (grátis)
+
+1. Entre em **https://dash.cloudflare.com/sign-up** e crie a conta.
+2. Confirme o e-mail. Não precisa cadastrar site nem cartão.
+
+## Passo 3: instalar o Node.js (se ainda não tiver)
+
+Baixe a versão **LTS** em **https://nodejs.org** e instale (é só ir clicando em "Próximo").
+Para conferir, abra o terminal e digite `node -v`. Se aparecer um número, deu certo.
+
+## Passo 4: publicar a ponte
+
+Abra o terminal **dentro da pasta `worker`** do projeto e rode um comando por vez:
+
+```
+npm install
+```
+Baixa as peças que a ponte usa. Demora um pouquinho.
+
+```
+npx wrangler login
+```
+Abre o navegador para você entrar no Cloudflare e clicar em **Allow** (Permitir).
+
+```
+npx wrangler secret put GEMINI_API_KEY
+```
+Vai pedir um valor: **cole a chave do Passo 1** e aperte Enter. Ela fica guardada no Cloudflare,
+escondida, e não aparece no código. (Se perguntar se quer criar o Worker, responda `y`.)
+
+```
+npx wrangler deploy
+```
+Publica a ponte. No final aparece um endereço parecido com:
+`https://hub-shinobi-ia.SEU-NOME.workers.dev`. **Copie esse endereço.**
+
+## Passo 5: ligar a ponte no site
+
+1. Abra o arquivo `assistente.js` (na pasta principal do projeto).
+2. Ache esta linha, quase no começo:
+   ```js
+   const IA_URL = "";
    ```
-   npm install
-   npx wrangler login
-   npx wrangler secret put ANTHROPIC_API_KEY
-   ```
-   O último comando pede a chave: cole e aperte Enter. Ela fica guardada no Cloudflare, não no código.
-4. Publique a ponte:
-   ```
-   npx wrangler deploy
-   ```
-   No fim aparece um endereço tipo `https://hub-shinobi-ia.SEU-NOME.workers.dev`.
-5. Abra `assistente.js` (na pasta de cima) e cole esse endereço em:
+3. Cole o endereço do Passo 4 entre as aspas:
    ```js
    const IA_URL = "https://hub-shinobi-ia.SEU-NOME.workers.dev";
    ```
-   Salve, faça commit e push. Pronto: o assistente aparece embaixo do Planejador de build.
+4. Salve, faça commit e push. Em uns minutos o GitHub Pages atualiza o site.
 
-## Testar sem gastar
+Pronto! Abra o site, vá em **Planejador de build** e faça uma pergunta no **Assistente de build**.
 
+---
+
+## Colocar as regras do fórum (do NotebookLM)
+
+O NotebookLM não deixa outros programas lerem o caderno, então as regras precisam estar num
+arquivo dentro do site. Veja o passo a passo em [`../regras/LEIA-ME.md`](../regras/LEIA-ME.md).
+Sem esse arquivo, o assistente usa só o catálogo de habilidades e vantagens do site.
+
+## Coisas importantes do plano grátis
+
+- **Limite de uso:** o plano grátis tem um limite de perguntas por minuto e por dia. Quando passar,
+  o assistente avisa "atingiu o limite grátis" e volta a funcionar depois. O seu limite aparece em
+  https://aistudio.google.com/rate-limit.
+- **Privacidade:** no plano grátis, o Google pode usar as perguntas e respostas para melhorar os
+  produtos dele, e pessoas do Google podem ler (sem saber de quem é). Então ninguém deve escrever
+  dados pessoais nas perguntas.
+- **Idade:** pelos termos do Google, a API do Gemini é para maiores de 18 anos, e o app não deve ser
+  feito para menores. Vale lembrar disso se o fórum tiver jogadores mais novos.
+
+## Testar sem gastar nada
+
+Dentro da pasta `worker`:
 ```
 npm test
 ```
-Os testes usam uma IA "de mentira", então não gastam crédito.
+Os testes usam uma IA "de mentira", então não usam a sua cota.
 
-## Quanto custa?
+## Problemas comuns
 
-O modelo é o Claude Opus 5.5 (US$ 4 por milhão de tokens de entrada e US$ 20 por milhão de saída).
-O catálogo do fórum (~12 mil tokens) vai em toda pergunta, mas fica em cache e sai bem mais barato
-a partir da segunda pergunta em poucos minutos. Na prática, cada pergunta deve ficar na casa de
-alguns centavos de dólar. Para gastar menos, troque `MODELO` em `src/index.js` por
-`claude-haiku-5-5` (bem mais barato, um pouco menos esperto).
-
-## Mudou o domínio do site?
-
-Edite `SITES_PERMITIDOS` em `wrangler.toml` e rode `npx wrangler deploy` de novo.
+- **"A IA recusou o pedido. Confira se a chave..."**: rode de novo
+  `npx wrangler secret put GEMINI_API_KEY`, cole a chave certa e depois `npx wrangler deploy`.
+- **"O assistente ainda não foi ligado"**: faltou o Passo 5 (o endereço em `IA_URL`).
+- **Mudou o endereço do site?** Edite `SITES_PERMITIDOS` em `wrangler.toml` e rode
+  `npx wrangler deploy` de novo.
+- **Trocar o modelo:** o nome fica em `MODELO`, no começo de `src/index.js`.
