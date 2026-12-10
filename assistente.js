@@ -5,7 +5,7 @@
    fica aqui no site.
 
    Depois de publicar a ponte, cole o endereço dela em IA_URL. */
-const IA_URL = "";
+const IA_URL = "https://hub-shinobi-ia.hub-shinobi-rafs.workers.dev";
 
 (function () {
   const urlDaPonte = () => {
