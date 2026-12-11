@@ -188,6 +188,7 @@ function detalheCla(c, p0) {
       <div class="stat"><div class="k">Foco</div><div class="v" style="font-size:18px">${esc(focos.join(" / ") || "—")}</div><div class="s">pelo tipo das técnicas</div></div>
       <div class="stat"><div class="k">Elementos</div><div class="v" style="font-size:18px">${esc(c.elems.map(([e]) => e).slice(0, 3).join(", ") || "nenhum")}</div><div class="s">das técnicas do clã</div></div>
     </div>
+    ${(() => { const of = claOficial(c.n); return of ? `<section class="cl-box">${claCaixaGuia(of, c)}</section>` : ""; })()}
     <section class="stack tight"><h3>O que o clã libera</h3>${hbs}</section>
     <section class="stack tight"><h3>Sinergias para a build</h3>
       ${sin.length ? `<ul class="cl-sin">${sin.join("")}</ul>` : `<p class="note">O catálogo não mostra pedidos extras para as técnicas deste clã.</p>`}
@@ -222,3 +223,106 @@ function detalheCla(c, p0) {
     t = setTimeout(() => { CS.q = e.target.value; renderClas(); const i = $("cl-q"); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 200);
   });
 })();
+
+/* ===== Regras de criação de cada clã (clas.json, lido da página /clas do fórum) =====
+   Cada clã diz: quantos pontos de vantagem e desvantagem a ficha começa,
+   quantos pontos treináveis tem na vida, quais habilidades base ganha na criação
+   e quais talentos vêm de graça ("talentos inatos"). */
+let CLD = [];
+(async () => {
+  try { const d = await (await fetch("clas.json", { cache: "no-cache" })).json(); CLD = Array.isArray(d.c) ? d.c : []; CLD.lido = d.lido || ""; }
+  catch (e) { CLD = []; }
+  if (!$("view-clas").hidden) renderClas();
+  // Se o formulário de ficha nova já estiver aberto, troca a caixa de texto do clã pela lista
+  const sel = document.getElementById("ed-cla"); if (sel && sel.tagName === "SELECT" && sel.options.length <= 2) sel.innerHTML = claOpcoes(sel.value);
+})();
+const claOficial = nome => nome ? CLD.find(c => nkey(c.n) === nkey(nome) || nkey(nome).includes(nkey(c.n))) || null : null;
+
+/* Nome da habilidade base como o planejador conhece (o fórum às vezes muda o endereço) */
+function claNomeHB(c, slug, nome) {
+  const h = BHS.get(slug); if (h) return h.n;
+  if (!CL && BD && !BD.erro) montarClas();
+  const deriv = (CL || []).find(x => nkey(x.n) === nkey(c.n));
+  const doCla = deriv ? deriv.hb.filter(h => h.cr) : [];
+  return doCla.length === 1 ? doCla[0].n : nome;   // ex.: Nara "Kage no Houjutsu" = "Kagemane no Jutsu" do catálogo antigo
+}
+
+/* <option> da lista de clãs no formulário da ficha */
+function claOpcoes(atual) {
+  const of = claOficial(atual);
+  const outros = atual && !of ? `<option selected>${esc(atual)}</option>` : "";
+  return `<option value="">Sem clã</option>${outros}${CLD.map(c => `<option value="${esc(c.n)}"${of && of.s === c.s ? " selected" : ""}>${esc(c.n)}</option>`).join("")}`;
+}
+
+/* Caixa "o que o clã dá" embaixo do campo Clã */
+function claCaixa(d, novo) {
+  const c = claOficial(d.cla);
+  if (!d.cla) return `<p class="note">Sem clã: a ficha começa sem habilidade base de clã. Escolha um clã acima para ver o que ele dá.</p>`;
+  if (!c) return `<p class="note">“${esc(d.cla)}” não está na lista de clãs do fórum.</p>`;
+  const cria = c.hb.filter(h => h[2]), depois = c.hb.filter(h => !h[2]);
+  const aplicado = d._claAuto && d._claAuto.s === c.s;
+  return `<div class="stack tight">
+    <div class="spread"><b>O que o clã ${esc(c.n)} dá na criação</b>
+      ${aplicado ? `<span class="bdg own">Benefícios aplicados</span>` : `<button type="button" class="btn primary" id="ed-cla-apl">Aplicar benefícios do clã</button>`}</div>
+    <div class="stats">
+      <div class="stat"><div class="k">Vantagens iniciais</div><div class="v">${c.v}<small> pts</small></div></div>
+      <div class="stat"><div class="k">Desvantagens iniciais</div><div class="v">${c.d}<small> pts</small></div></div>
+      <div class="stat"><div class="k">Pontos treináveis</div><div class="v">${c.p}</div><div class="s">na vida toda</div></div>
+    </div>
+    <ul class="cl-sin">
+      ${cria.length ? `<li><b>Habilidade base ganha na criação:</b> ${cria.map(h => esc(claNomeHB(c, h[0], h[1]))).join(", ")}.</li>` : ""}
+      ${c.tal.length ? `<li><b>Talentos inatos</b> (de graça, não gastam pontos): ${c.tal.map(t => `${esc(t[0])} (${esc(t[1].toLowerCase())})`).join(", ")}.</li>` : ""}
+      ${c.tec && c.tec.length ? `<li><b>Técnica ganha na criação:</b> ${c.tec.map(esc).join(", ")}.</li>` : ""}
+      ${depois.length ? `<li><b>Depois, por quest:</b> ${depois.map(h => esc(claNomeHB(c, h[0], h[1]))).join(", ")} (não vem na criação).</li>` : ""}
+    </ul>
+    ${c.txt ? `<p class="note">${esc(c.txt).replace(/\n/g, "<br>")}</p>` : ""}
+    <p class="note">${aplicado ? "Já entrou na ficha. Trocar de clã tira o que este clã deu." : novo ? "" : "Aplicar marca na ficha o que o clã dá (habilidades base, talentos inatos e técnica)."} Regras lidas da página de clãs do fórum em ${esc((CLD.lido || "").split("-").reverse().join("/"))}.</p>
+  </div>`;
+}
+
+/* Põe na ficha (rascunho d) o que o clã dá, e guarda o que foi posto para poder tirar depois */
+function claAplicar(d) {
+  claDesfazer(d);
+  const c = claOficial(d.cla); if (!c) return;
+  const auto = { s: c.s, tal: [], hbs: [], tec: [], sob: false };
+  d.tal = { ...(d.tal || {}) };
+  c.tal.forEach(([nome]) => {
+    if (nkey(nome) === "sobrepeso") { if (!(d.sobrepeso > 0)) { d.sobrepeso = 1; auto.sob = true; } return; }
+    const k = TALK.get(nkey(nome)) || BTN.get(nkey(nome))?.s || nkey(nome).replace(/ /g, "-");
+    if (!d.tal[k]) { d.tal[k] = true; auto.tal.push(k); }
+  });
+  const hbs = Array.isArray(d.hbs) ? d.hbs.slice() : [];
+  c.hb.filter(h => h[2]).forEach(h => { const n = claNomeHB(c, h[0], h[1]); if (!hbs.some(x => nkey(x) === nkey(n))) { hbs.push(n); auto.hbs.push(n); } });
+  d.hbs = hbs; if (hbs.length > (+d.hbCount || 0)) d.hbCount = hbs.length;
+  d.tecnicas = (d.tecnicas || []).slice();
+  (c.tec || []).forEach(n => { if (d.tecnicas.some(t => nkey(t.nome) === nkey(n))) return; const r = jinfo(n); d.tecnicas.push(r ? fromDB(r) : { nome: n, rank: "C", tipo: "Ninjutsu" }); auto.tec.push(n); });
+  d._claAuto = auto;
+}
+/* Tira o que o clã anterior tinha posto (só o que foi posto automaticamente) */
+function claDesfazer(d) {
+  const a = d._claAuto; if (!a) return;
+  d.tal = { ...(d.tal || {}) }; a.tal.forEach(k => delete d.tal[k]);
+  if (a.sob) d.sobrepeso = 0;
+  if (Array.isArray(d.hbs)) { d.hbs = d.hbs.filter(n => !a.hbs.some(x => nkey(x) === nkey(n))); if (+d.hbCount === d.hbs.length + a.hbs.length) d.hbCount = d.hbs.length || ""; }
+  d.tecnicas = (d.tecnicas || []).filter(t => !a.tec.some(x => nkey(x) === nkey(t.nome)));
+  delete d._claAuto;
+}
+
+/* "Na criação" no guia: mesmas regras da caixa da ficha, sem botão */
+function claCaixaGuia(of, c) {
+  const cria = of.hb.filter(h => h[2]), depois = of.hb.filter(h => !h[2]);
+  return `<div class="stack tight"><h3>Na criação do personagem</h3>
+    <div class="stats">
+      <div class="stat"><div class="k">Vantagens iniciais</div><div class="v">${of.v}<small> pts</small></div></div>
+      <div class="stat"><div class="k">Desvantagens iniciais</div><div class="v">${of.d}<small> pts</small></div></div>
+      <div class="stat"><div class="k">Pontos treináveis</div><div class="v">${of.p}</div><div class="s">na vida toda</div></div>
+    </div>
+    <ul class="cl-sin">
+      ${cria.length ? `<li><b>Ganha na criação:</b> ${cria.map(h => esc(claNomeHB(of, h[0], h[1]))).join(", ")}.</li>` : ""}
+      ${of.tal.length ? `<li><b>Talentos inatos</b> (de graça): ${of.tal.map(t => `${esc(t[0])} (${esc(t[1].toLowerCase())})`).join(", ")}.</li>` : ""}
+      ${of.tec && of.tec.length ? `<li><b>Técnica inicial:</b> ${of.tec.map(esc).join(", ")}.</li>` : ""}
+      ${depois.length ? `<li><b>Só depois, por quest:</b> ${depois.map(h => esc(claNomeHB(of, h[0], h[1]))).join(", ")}.</li>` : ""}
+    </ul>
+    ${of.txt ? `<p class="note">${esc(of.txt).replace(/\n/g, "<br>")}</p>` : ""}
+  </div>`;
+}

@@ -169,3 +169,5 @@ header.top{position:relative}
 .cl-sin li{line-height:1.45}
 #cl-det .qcard .chips{margin:2px 0}
 #cl-det td{vertical-align:top}
+.cl-box{border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.cl-box:empty{display:none}
