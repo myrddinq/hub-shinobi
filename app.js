@@ -278,9 +278,11 @@ async function fetchSheet(url,onMsg){
 }
 const $=id=>document.getElementById(id);
 function setStatus(m,bad){const s=$("status");s.textContent=m;s.classList.toggle("bad",!!bad);}
-const EXEMPLO=[{id:"exemplo-1",nome:"Exemplo: Uchiha Chihiro",jogador:"exemplo",cla:"Uchiha",graduacao:"Genin",
-  attrs:{nin:2,tai:0,gen:1,int:1,for:1,vel:1,sta:1,sel:1},tal:{grc:true,prodigio:true,calmo:true,arrogante:true,impaciente:true,cicatriz:true},sec:{},
-  habilidades:[{nome:"Sharingan (1 tomoe)",ativ:20,turno:20,percep:4,apt:0}],tecnicas:[{nome:"Katon: Gōkakyū no Jutsu",rank:"C",tipo:"Ninjutsu",elem:"Katon",classe:"Ofensivo",alcance:"Curto 0-5m"}]}];
+// Ficha de exemplo genérica, toda zerada (não é de nenhum jogador de verdade).
+const EXEMPLO=[{id:"exemplo-1",nome:"Ninja de exemplo",jogador:"exemplo",cla:"",graduacao:"Genin",hpMax:"",chMax:"",peric:10,hbCount:"",
+  attrs:{nin:0,tai:0,gen:0,int:0,for:0,vel:0,sta:0,sel:0},tal:{},sec:{},sobrepeso:0,bracos:0,pernas:0,habilidades:[],tecnicas:[],armas:[]}];
+// Quando a pessoa apaga o exemplo, guardamos isso para ele não voltar.
+const LS_EX="hubShinobi.exemploApagado";
 
 /* ===== Rotas ===== */
 const VIEWS=["personagens","calculadora","sakki","build","tabelas","clas","npc"];
@@ -337,7 +339,7 @@ function pedirApagar(p0,wrap,voltar){
     yes.disabled=true;
     try{
       if(db&&!local) await db.collection("personagens").doc(p0.id).delete();
-      else { people=people.filter(x=>x.id!==p0.id); persistLocal(); }
+      else { people=people.filter(x=>x.id!==p0.id); persistLocal(); if(String(p0.id).startsWith("exemplo")) try{localStorage.setItem(LS_EX,"1");}catch(e){} }
       selId=people[0]?.id||null; editing=false;
       setStatus(`Ficha “${p0.nome||"sem nome"}” apagada.`);
       renderRoster(); renderDetail();
@@ -1312,25 +1314,21 @@ addEventListener("message",e=>{
 const LS_KEY="hubShinobi.fichas";
 function lsGet(){ try{ const v=JSON.parse(localStorage.getItem(LS_KEY)||"null"); return Array.isArray(v)?v:null; }catch(e){ return null; } }
 function persistLocal(){ if(!local) return; try{ localStorage.setItem(LS_KEY,JSON.stringify(people.filter(p=>!String(p.id).startsWith("exemplo")))); }catch(e){ setStatus("Não deu para guardar neste navegador (armazenamento bloqueado). Use “Baixar arquivo” no Backup das fichas para não perder nada.",true); } }
-function useLocal(){ local=true; const saved=lsGet(); people=saved&&saved.length?saved:EXEMPLO.map(x=>({...x})); selId=people[0]?.id||null;
-  setStatus(saved&&saved.length?`${people.length} ninja(s) salvos neste navegador.`:"As fichas ficam salvas só neste navegador. Crie a sua com + Novo ou importe do fórum.");
+// O exemplo aparece para quem ainda não tem nenhuma ficha (novo ou antigo),
+// até a pessoa apagar ele. Depois de apagado, não volta mais.
+// Cópias salvas do exemplo antigo (Chihiro) são tiradas de quem ainda tem.
+const velhoEx=p=>p&&p.jogador==="exemplo"&&/Uchiha Chihiro/.test(p.nome||"");
+function useLocal(){ local=true; let saved=lsGet(); if(saved&&saved.some(velhoEx)){ saved=saved.filter(p=>!velhoEx(p)); try{localStorage.setItem(LS_KEY,JSON.stringify(saved));}catch(e){} } let apagado=false; try{apagado=localStorage.getItem(LS_EX)==="1";}catch(e){}
+  people=saved&&saved.length?saved:(apagado?[]:EXEMPLO.map(x=>({...x}))); selId=people[0]?.id||null;
+  setStatus(saved&&saved.length?`${people.length} ninja(s) salvos neste navegador.`:saved?"Nenhuma ficha ainda. Crie a sua com + Novo ou importe do fórum.":"As fichas ficam salvas só neste navegador. Crie a sua com + Novo ou importe do fórum.");
   renderRoster(); renderDetail(); }
 async function boot(){
   route(); renderRoster(); loadJDB(); loadBuild();
   (async()=>{ try{SAMPLE=await window.claude?.use?.("sample");}catch(e){SAMPLE=null;} try{MCP=await window.claude?.use?.("mcp");}catch(e){MCP=null;}
     const w=$("imp-link-w"), n=$("imp-link-note"); if(w) w.hidden=!MCP; if(n) n.hidden=!MCP; })();
-  const timer=setTimeout(()=>setStatus("As fichas do grupo ainda não responderam. Confira a conexão; a página atualiza sozinha quando chegarem.",true),10000);
-  try{db=await window.claude?.use?.("db");}catch(e){db=null;}
-  if(!db){clearTimeout(timer);useLocal();flushForum();openSharedLink();return;}
-  try{const u=await window.claude.use("user"); const w=u?await u.can("data.write"):null; if(w===false) canWrite=false;}catch(e){}
-  db.collection("personagens").orderBy("nome").onSnapshot(snap=>{
-    if(!snap.metadata.fromCache) clearTimeout(timer);
-    people=snap.docs.map(d=>({id:d.id,...d.data()}));
-    setStatus(people.length?`${people.length} ninja(s) no hub. Mudanças aparecem para o grupo na hora.${canWrite?"":" Você só pode ler."}`:"Nenhuma ficha ainda.");
-    if(selId!=="__novo"&&!people.some(p=>p.id===selId)) selId=people[0]?.id||null;
-    renderRoster(); if(!editing) renderDetail(); flushForum();
-    if(!$("view-calculadora").hidden) renderCalc(); if(!$("view-sakki").hidden) renderSakki(); if(!$("view-tabelas").hidden) renderTabelas(); if(!$("view-build").hidden) renderBuild();
-  },err=>{clearTimeout(timer);setStatus("A conexão com as fichas caiu ("+err.code+"). Recarregue a página.",true);});
+  // Cada pessoa vê só as fichas guardadas no próprio navegador (localStorage).
+  // Não existe banco compartilhado: nada de uma pessoa aparece para outra.
+  useLocal();flushForum();openSharedLink();
 }
 boot();
 
