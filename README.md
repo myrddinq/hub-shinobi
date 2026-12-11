@@ -13,7 +13,7 @@ Calculadora e fichas para o **Dattebayo! RPG** (fórum de Naruto em dattebayo.ni
   1. Na tela de nova ficha, abra **Importar da ficha do fórum** e arraste o botão **Ler ficha → Hub Shinobi** para a barra de favoritos.
   2. Entre na sua ficha no dattebayo.ninja (logado) e clique no favorito. O hub abre com os dados preenchidos; confira e clique em **Salvar**.
   3. Sem barra de favoritos: use **Copiar script do console**, abra a ficha, aperte F12 → Console, cole e aperte Enter.
-- **Assistente de build (IA):** fica embaixo do Planejador de build. Avisa na hora quando passa de 6 habilidades base e responde perguntas sobre a build. Para ligar a IA, siga o [passo a passo](worker/LEIA-ME.md).
+- **Tira-dúvidas (IA):** botão no canto de baixo da tela, em todas as abas. Abre um chat que responde dúvidas sobre as regras do fórum e sobre a build do ninja aberto, lembra da conversa e avisa quando o ninja passa de 6 habilidades base. Para ligar a IA, siga o [passo a passo](worker/LEIA-ME.md).
 - Os dados das regras (`build.json`, `jutsus.json`) foram lidos de dattebayo.ninja em 05/12/2026. Para atualizar, veja **Atualizar os dados do fórum** abaixo.
 
 ## Como o código está organizado
@@ -21,7 +21,7 @@ Calculadora e fichas para o **Dattebayo! RPG** (fórum de Naruto em dattebayo.ni
 - `index.html`: a estrutura da página (o "esqueleto": menu, abas, formulários).
 - `style.css`: a aparência (cores, tamanhos, espaços).
 - `app.js`: o comportamento (contas, fichas, troca de abas, planejador).
-- `assistente.js`: o assistente de build com IA (embaixo do Planejador).
+- `assistente.js`: o tira-dúvidas com IA (o chat do canto da tela).
 - `worker/`: a ponte com a IA (Gemini), que roda no Cloudflare (veja [worker/LEIA-ME.md](worker/LEIA-ME.md)).
 - `regras/`: as regras do fórum que o assistente usa (veja [regras/LEIA-ME.md](regras/LEIA-ME.md)).
 - `build.json` e `jutsus.json`: os dados das regras.
