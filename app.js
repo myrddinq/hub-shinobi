@@ -521,13 +521,15 @@ function renderEditor(p0){
     <div class="form-grid">
       <label class="f">Nome<input id="ed-nome" value="${esc(p.nome)}" required></label>
       <label class="f">Jogador<input id="ed-jog" value="${esc(p.jogador)}"></label>
-      <label class="f">Clã<input id="ed-cla" value="${esc(p.cla)}"></label>
+      <label class="f">Clã<select id="ed-cla">${typeof claOpcoes==="function"?claOpcoes(p.cla):`<option value="${esc(p.cla)}">${esc(p.cla||"Sem clã")}</option>`}</select></label>
       <label class="f">Graduação<input id="ed-grad" value="${esc(p.graduacao)}"></label>
       <label class="f">HP máximo (ficha)<input id="ed-hp" type="number" value="${esc(p.hpMax)}" placeholder="auto"></label>
       <label class="f">CH máximo (ficha)<input id="ed-ch" type="number" value="${esc(p.chMax)}" placeholder="auto"></label>
       <label class="f">Periculosidade<input id="ed-peric" type="number" min="10" value="${esc(p.peric)}"></label>
       <label class="f">Nº de habilidades base<input id="ed-hb" type="number" min="1" max="6" value="${esc(p.hbCount)}"></label>
     </div>
+    <!-- O que o clã escolhido dá (clas.js). Na ficha nova, os benefícios entram sozinhos ao escolher o clã. -->
+    <div class="cl-box" id="ed-cla-box">${typeof claCaixa==="function"?claCaixa(p0,!p.id):""}</div>
     <h3>Atributos primários</h3>
     <div class="form-grid">${ATTRS.map(([k,n])=>`<label class="f">${n}<input id="ed-a-${k}" type="number" min="0" max="6" value="${a[k]|0}"></label>`).join("")}</div>
     <div id="ed-a-msg" aria-live="polite"></div>
@@ -555,7 +557,8 @@ function renderEditor(p0){
     hpMax:n(q("#ed-hp").value),chMax:n(q("#ed-ch").value),peric:+q("#ed-peric").value||10,hbCount:n(q("#ed-hb").value),
     attrs:Object.fromEntries(ATTRS.map(([k])=>[k,Math.max(0,Math.min(6,+q("#ed-a-"+k).value||0))])),
     sec:Object.fromEntries(SECS.map(([k])=>[k,Math.max(0,+q("#ed-s-"+k).value||0)]).filter(([,v])=>v)),
-    tal:Object.fromEntries(TAL.flatMap(([,l])=>l).map(([k])=>[k,q("#ed-t-"+k).checked]).filter(([,v])=>v)),
+    // Talentos sem caixinha aqui (ex.: Kanchi, dado pelo clã) continuam como estavam
+    tal:{...Object.fromEntries(Object.entries(p0.tal||{}).filter(([k,v])=>v&&!ALL_TAL.some(([x])=>x===k))),...Object.fromEntries(TAL.flatMap(([,l])=>l).map(([k])=>[k,q("#ed-t-"+k).checked]).filter(([,v])=>v))},
     sobrepeso:+q("#ed-sob").value||0,bracos:+q("#ed-bra").value||0,pernas:+q("#ed-per").value||0,
     tecnicas:[...el.querySelectorAll(".tech-row")].map(r=>({nome:r.querySelector(".t-nome").value.trim(),rank:r.querySelector(".t-rank").value,tipo:r.querySelector(".t-tipo").value,classe:r.querySelector(".t-classe").value,elem:r.querySelector(".t-elem").value,alcance:r.querySelector(".t-alc").value.trim(),explosao:r.querySelector(".t-exp").value,arma:n(r.querySelector(".t-arma").value),bonus:n(r.querySelector(".t-bonus").value),custo:n(r.querySelector(".t-custo").value),poder:n(r.querySelector(".t-poder").value),natureza:r.querySelector(".t-nat").value,fogo:r.querySelector(".t-fogo").checked,sangra:r.querySelector(".t-sang").checked,assinatura:r.querySelector(".t-ass").checked,extra:r.querySelector(".t-ext").checked})).filter(t=>t.nome),
     habilidades:[...el.querySelectorAll(".hab-row")].map(r=>({nome:r.querySelector(".h-nome").value.trim(),ativ:+r.querySelector(".h-ativ").value||0,turno:+r.querySelector(".h-turno").value||0,percep:+r.querySelector(".h-percep").value||0,apt:+r.querySelector(".h-apt").value||0})).filter(h=>h.nome),
@@ -580,6 +583,9 @@ function renderEditor(p0){
   q("#ed-jadd").onclick=jadd; q("#ed-jsearch").addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); jadd(); } });
   el.querySelectorAll(".tech-row .t-nome").forEach(inp=>inp.addEventListener("change",()=>{ const r=jinfo(inp.value); if(!r) return; const row=inp.closest(".tech-row"), f=fromDB(r);
     inp.value=f.nome; row.querySelector(".t-rank").value=f.rank; row.querySelector(".t-tipo").value=f.tipo; row.querySelector(".t-classe").value=f.classe; row.querySelector(".t-elem").value=f.elem; row.querySelector(".t-alc").value=f.alcance; row.querySelector(".t-nat").value=f.natureza; }));
+  // Clã: na ficha nova os benefícios entram sozinhos; na ficha que já existe, só pelo botão
+  q("#ed-cla").addEventListener("change",()=>redraw(d=>{ if(typeof claDesfazer!=="function") return; claDesfazer(d); if(!p0.id&&d.cla) claAplicar(d); }));
+  const clApl=q("#ed-cla-apl"); if(clApl) clApl.onclick=()=>redraw(d=>claAplicar(d));
   q("#ed-addt").onclick=()=>redraw(d=>d.tecnicas.push({nome:"Nova técnica",rank:"C",tipo:"Ninjutsu",classe:"Ofensivo",elem:"—"}));
   q("#ed-addh").onclick=()=>redraw(d=>d.habilidades.push({nome:"Nova habilidade",ativ:0,turno:0}));
   q("#ed-adda").onclick=()=>redraw(d=>d.armas.push({nome:"Kunai",dano:0,tipo:"cortante"}));
