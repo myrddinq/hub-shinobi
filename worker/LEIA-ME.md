@@ -80,9 +80,12 @@ Pronto! Abra o site, vá em **Planejador de build** e faça uma pergunta no **As
 
 ## Colocar as regras do fórum (do NotebookLM)
 
-O NotebookLM não deixa outros programas lerem o caderno, então as regras precisam estar num
-arquivo dentro do site. Veja o passo a passo em [`../regras/LEIA-ME.md`](../regras/LEIA-ME.md).
-Sem esse arquivo, o assistente usa só o catálogo de habilidades e vantagens do site.
+As regras já estão em `regras/regras.md` (as 34 fontes do caderno). Como o arquivo é enorme, a ponte
+manda para a IA só os trechos que combinam com cada pergunta. Para atualizar, veja
+[`../regras/LEIA-ME.md`](../regras/LEIA-ME.md).
+
+> **Mudou algo dentro da pasta `worker`?** Depois do merge, rode `npx wrangler deploy` de novo nesta
+> pasta. A ponte que está no ar só muda quando você publica.
 
 ## Coisas importantes do plano grátis
 

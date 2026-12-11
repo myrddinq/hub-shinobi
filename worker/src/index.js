@@ -6,10 +6,11 @@
 // para cá, e só aqui (no Cloudflare) a chave existe.
 
 import { GoogleGenAI } from "@google/genai";
+import { dividirRegras, escolherTrechos } from "./regras.js";
 
 // Modelo do Gemini (Google). O "Flash" entra no plano grátis do Google AI Studio.
 const MODELO = "gemini-3.8-flash";
-const MAX_REGRAS = 400000; // letras do arquivo de regras (bem folgado)
+const LIMITE_REGRAS = 60000; // letras de regras mandadas por pergunta (só os trechos que importam)
 const MAX_PERGUNTA = 800; // letras
 const MAX_FICHA = 12000; // letras do resumo da ficha
 
@@ -33,7 +34,7 @@ Como responder:
 
 // Guardamos o catálogo e as regras na memória para não baixar toda vez.
 let catalogoTexto = null;
-let regrasTexto = null;
+let regrasIndice = null;
 
 function montarCatalogo(d) {
   const linhas = [];
@@ -67,14 +68,27 @@ async function pegarCatalogo(env) {
 // As regras do fórum ficam no arquivo regras/regras.md do site.
 // Se o arquivo não existir ainda, o assistente funciona só com o catálogo.
 async function pegarRegras(env) {
-  if (regrasTexto !== null) return regrasTexto;
+  if (regrasIndice) return regrasIndice;
   try {
     const r = await fetch(env.REGRAS_URL);
-    regrasTexto = r.ok ? (await r.text()).slice(0, MAX_REGRAS) : "";
+    regrasIndice = dividirRegras(r.ok ? await r.text() : "");
   } catch {
-    regrasTexto = "";
+    regrasIndice = dividirRegras("");
   }
-  return regrasTexto;
+  return regrasIndice;
+}
+
+// Nomes da ficha que ajudam a achar os trechos certos das regras.
+function nomesDaFicha(ninja) {
+  const n = ninja || {};
+  const lista = (x) => (Array.isArray(x) ? x : []);
+  return [
+    ...lista(n.habilidades_base_na_ficha).map((h) => h?.nome),
+    ...lista(n.habilidades_base_no_plano).map((h) => h?.nome),
+    ...lista(n.vantagens_e_desvantagens_na_ficha),
+    ...lista(n.vantagens_e_desvantagens_no_plano),
+    n.cla,
+  ].filter((x) => typeof x === "string");
 }
 
 function cabecalhos(origem) {
@@ -133,10 +147,11 @@ export default {
     }
 
     // ANTHROPIC_BASE_URL só é usado nos testes (para falar com uma IA de mentira).
-    const regras = await pegarRegras(env);
+    const indice = await pegarRegras(env);
+    const regras = escolherTrechos(indice, pergunta, nomesDaFicha(corpo?.ninja), LIMITE_REGRAS);
     const instrucoes = [
       REGRAS,
-      regras ? `REGRAS DO FÓRUM (texto oficial):\n${regras}` : "Aviso: o arquivo de regras do fórum ainda não foi colocado no site. Use só o catálogo.",
+      regras ? `REGRAS DO FÓRUM (trechos oficiais que combinam com a pergunta; o resto das regras existe mas não veio aqui):\n${regras}` : "Aviso: o arquivo de regras do fórum ainda não foi colocado no site. Use só o catálogo.",
       catalogo,
     ].join("\n\n");
 
