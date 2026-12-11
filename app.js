@@ -1312,25 +1312,18 @@ addEventListener("message",e=>{
 const LS_KEY="hubShinobi.fichas";
 function lsGet(){ try{ const v=JSON.parse(localStorage.getItem(LS_KEY)||"null"); return Array.isArray(v)?v:null; }catch(e){ return null; } }
 function persistLocal(){ if(!local) return; try{ localStorage.setItem(LS_KEY,JSON.stringify(people.filter(p=>!String(p.id).startsWith("exemplo")))); }catch(e){ setStatus("Não deu para guardar neste navegador (armazenamento bloqueado). Use “Baixar arquivo” no Backup das fichas para não perder nada.",true); } }
-function useLocal(){ local=true; const saved=lsGet(); people=saved&&saved.length?saved:EXEMPLO.map(x=>({...x})); selId=people[0]?.id||null;
-  setStatus(saved&&saved.length?`${people.length} ninja(s) salvos neste navegador.`:"As fichas ficam salvas só neste navegador. Crie a sua com + Novo ou importe do fórum.");
+// O exemplo só aparece na primeira visita (quando nada foi guardado ainda).
+// Se a lista guardada existe, mesmo vazia, é porque a pessoa já mexeu (ex.: apagou o exemplo), então respeitamos.
+function useLocal(){ local=true; const saved=lsGet(); people=saved?saved:EXEMPLO.map(x=>({...x})); selId=people[0]?.id||null;
+  setStatus(saved&&saved.length?`${people.length} ninja(s) salvos neste navegador.`:saved?"Nenhuma ficha ainda. Crie a sua com + Novo ou importe do fórum.":"As fichas ficam salvas só neste navegador. Crie a sua com + Novo ou importe do fórum.");
   renderRoster(); renderDetail(); }
 async function boot(){
   route(); renderRoster(); loadJDB(); loadBuild();
   (async()=>{ try{SAMPLE=await window.claude?.use?.("sample");}catch(e){SAMPLE=null;} try{MCP=await window.claude?.use?.("mcp");}catch(e){MCP=null;}
     const w=$("imp-link-w"), n=$("imp-link-note"); if(w) w.hidden=!MCP; if(n) n.hidden=!MCP; })();
-  const timer=setTimeout(()=>setStatus("As fichas do grupo ainda não responderam. Confira a conexão; a página atualiza sozinha quando chegarem.",true),10000);
-  try{db=await window.claude?.use?.("db");}catch(e){db=null;}
-  if(!db){clearTimeout(timer);useLocal();flushForum();openSharedLink();return;}
-  try{const u=await window.claude.use("user"); const w=u?await u.can("data.write"):null; if(w===false) canWrite=false;}catch(e){}
-  db.collection("personagens").orderBy("nome").onSnapshot(snap=>{
-    if(!snap.metadata.fromCache) clearTimeout(timer);
-    people=snap.docs.map(d=>({id:d.id,...d.data()}));
-    setStatus(people.length?`${people.length} ninja(s) no hub. Mudanças aparecem para o grupo na hora.${canWrite?"":" Você só pode ler."}`:"Nenhuma ficha ainda.");
-    if(selId!=="__novo"&&!people.some(p=>p.id===selId)) selId=people[0]?.id||null;
-    renderRoster(); if(!editing) renderDetail(); flushForum();
-    if(!$("view-calculadora").hidden) renderCalc(); if(!$("view-sakki").hidden) renderSakki(); if(!$("view-tabelas").hidden) renderTabelas(); if(!$("view-build").hidden) renderBuild();
-  },err=>{clearTimeout(timer);setStatus("A conexão com as fichas caiu ("+err.code+"). Recarregue a página.",true);});
+  // Cada pessoa vê só as fichas guardadas no próprio navegador (localStorage).
+  // Não existe banco compartilhado: nada de uma pessoa aparece para outra.
+  useLocal();flushForum();openSharedLink();
 }
 boot();
 
