@@ -77,11 +77,12 @@ test("manda ficha, pergunta e catálogo para a IA e devolve a resposta", async (
 });
 
 test("usa o arquivo de regras do fórum quando ele existe", async () => {
-  regras = "Regra 42: ninguém tem mais de 6 habilidades base.";
+  regras = "# Habilidades Base\nRegra 42: ninguém tem mais de 6 habilidades base.\n\n# Transplantes\nRegra 99: dois transplantes por ninja.";
   const mod = await import("../src/index.js?regras");
   respostaFalsa = ok("ok");
   await mod.default.fetch(pedir({ pergunta: "oi" }), env());
   assert.match(ultimoPedido.body.system_instruction, /REGRAS DO FÓRUM[\s\S]*Regra 42/);
+  assert.doesNotMatch(ultimoPedido.body.system_instruction, /Regra 99/); // "oi" não tem nada a ver com transplantes
   regras = "";
 });
 
