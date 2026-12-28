@@ -611,27 +611,56 @@ function renderEditor(p0){
 /* ===== Calculadora ===== */
 function fillSelect(sel,list,keep){const v=keep?sel.value:null; sel.innerHTML=list.map(([val,lab])=>`<option value="${esc(val)}">${esc(lab)}</option>`).join(""); if(v&&list.some(o=>o[0]===v)) sel.value=v;}
 function pickPair(a,b){ if(!b.value||b.value===a.value){const o=people.find(p=>p.id!==a.value); if(o) b.value=o.id;} }
+/* Tanto o atacante quanto o defensor podem ser um NPC sem ficha (valor "__npc") */
+let defEraNpc=null;
 function renderCalc(){
   const opts=people.map(p=>[p.id,p.nome||"Sem nome"]);
-  fillSelect($("c-atk"),opts,true); fillSelect($("c-def"),[["__npc","NPC do narrador (só o ataque)"]].concat(opts),true);
+  fillSelect($("c-atk"),opts.concat([["__npc","NPC / inimigo"]]),true);
   fillSelect($("c-defrank"),R.ranks.filter(r=>r!=="E").map(r=>[r,r]),true);
-  refreshAtk(); refreshDef(); calc();
+  if(!$("c-i-tipo").options.length){
+    fillSelect($("c-i-tipo"),TIPOS.map(x=>[x,x])); fillSelect($("c-i-elem"),ELEM.map(x=>[x,x]));
+    fillSelect($("c-i-rank"),R.ranks.map(r=>[r,r])); $("c-i-rank").value="C";
+  }
+  refreshAtk(); refreshDefensores(); refreshDef(); calc();
+}
+/* Se quem ataca é o NPC, quem defende precisa ser um ninja com ficha */
+function refreshDefensores(){
+  const opts=people.map(p=>[p.id,p.nome||"Sem nome"]);
+  fillSelect($("c-def"),($("c-atk").value==="__npc"?[]:[["__npc","NPC / inimigo"]]).concat(opts),true);
+}
+/* Monta um "ninja" provisório com o que foi digitado sobre o inimigo que ataca */
+function inimigoAtacante(){
+  const tipo=$("c-i-tipo").value, ef=$("c-i-ef").value, n=Math.max(0,num($("c-i-attr").value));
+  const k=tipo==="Genjutsu"?"gen":TAI_LIKE.has(tipo)?"tai":"nin";
+  const t={nome:$("c-i-nome").value.trim()||"Técnica do inimigo",rank:$("c-i-rank").value,tipo,elem:$("c-i-elem").value,classe:"Ofensivo",sangra:ef==="sangra",explosao:R.explos[ef]?ef:""};
+  $("c-i-attr-n").textContent=({gen:"Genjutsu",tai:"Taijutsu",nin:"Ninjutsu"})[k]+" do inimigo";
+  const A=norm({nome:"NPC / inimigo",attrs:{[k]:n},tecnicas:[t]});
+  const auto=tech(A,t).poder; $("c-i-dano").placeholder=auto===Infinity?"derrota":"tabela: "+auto;
+  const v=$("c-i-dano").value; if(v!=="") t.poder=Math.max(0,+v||0);
+  return A;
 }
 function refreshAtk(){
   const A=people.find(x=>x.id===$("c-atk").value); const P=A?norm(A):null;
   fillSelect($("c-move"),[["basico","Golpe básico"]].concat((P?.tecnicas||[]).map((t,i)=>["t"+i,`${t.nome} (${t.rank})`])),true);
   fillSelect($("c-weap"),[["","Sem arma (soco, chute)"]].concat((P?.armas||[]).map((w,i)=>[String(i),`${w.nome} (+${num(w.dano)}, ${w.tipo})`])),true);
   const T=P?.tal||{}; const o=[];
+  const ini=$("c-atk").value==="__npc";
+  $("c-ini").hidden=!ini; $("c-move-w").hidden=$("c-atkopts").hidden=ini;
   if(T.nagashi) o.push(`<label class="c"><input type="checkbox" id="c-nag"> Chakra Nagashi (10 CH)</label>`);
   if(T.rival) o.push(`<label class="c"><input type="checkbox" id="c-rival"> Rival acertou antes (+50)</label>`);
   if(T.mestreArmas) o.push(`<label class="c">Mestre das Armas <input id="c-ma" type="number" min="0" max="50" step="10" value="0" style="width:70px"> de bônus</label>`);
-  o.push(`<label class="c"><input type="checkbox" id="c-agua"> Tem água por perto (Suiton)</label>`);
+  if(!ini) o.push(`<label class="c"><input type="checkbox" id="c-agua"> Tem água por perto (Suiton)</label>`);
   $("c-atkopts").innerHTML=o.join("");
   $("c-atkopts").querySelectorAll("input,select").forEach(x=>x.addEventListener("input",calc));
 }
 function refreshDef(){
   const D=people.find(x=>x.id===$("c-def").value); const P=D?norm(D):null; const T=P?.tal||{};
-  if(P) $("c-dhp").value=derive(P).hp;
+  const npc=!P;
+  if(P) $("c-dhp").value=derive(P).hp; else if(defEraNpc!==npc) $("c-dhp").value="";
+  fillSelect($("c-deftype"),(npc?[["","Ainda não sei (só o meu ataque)"]]:[]).concat([["esquiva","Esquiva (Velocidade)"],["bloqueio","Bloqueio físico (Força)"],["jutsu","Técnica (Nin/Tai + rank)"]]),defEraNpc===npc);
+  if(defEraNpc!==npc) $("c-defforca").value="";
+  defEraNpc=npc;
+  fillSelect($("c-deftec"),[["","Outra (escolher o rank)"]].concat((P?.tecnicas||[]).map((t,i)=>[String(i),`${t.nome} (${t.rank})`,t]).filter(x=>x[2].tipo!=="Genjutsu")),true);
   const o=[`<label class="c"><input type="checkbox" id="c-cic"> Acertou a região da cicatriz (+50%)</label>`,`<label class="c"><input type="checkbox" id="c-shar"> Defensor com Sharingan ativo (+1 contra genjutsu)</label>`,`<label class="c"><input type="checkbox" id="c-kai" checked> Defensor detectou o genjutsu e usou o Kai</label>`];
   if(!T.cicatriz) o[0]=o[0].replace("<label","<label hidden");
   $("c-defopts").innerHTML=o.join("");
@@ -659,13 +688,15 @@ function attackSide(A,dA,mv,W){
     o.phys=PHYS.has(t.tipo)||!!(TAI_LIKE.has(t.tipo)&&W);
     o.kind=t.grauF||t.explosao?"queimadura":(W&&W.tipo==="cortante")||t.sangra?"cortante":"contundente";
     const exp=t.explosao?R.explos[t.explosao]:null;
-    o.dmg=p=>{const pct=p>=0?t.pPos:t.pNeg; return Math.max(0,Math.ceil(base*(1+pct*p/100)))+(exp?exp.d:0);};
+    // desc = força da técnica que defendeu. A potência só vale para o que passar da defesa.
+    o.total=base+(exp?exp.d:0);
+    o.dmg=(p,desc=0)=>{const pct=p>=0?t.pPos:t.pNeg, e=exp?exp.d:0, b=base-desc; if(desc&&b<=0) return Math.max(0,e+b); return Math.max(0,Math.ceil(b*(1+pct*p/100)))+e;};
     if(exp) o.steps.push(`Explosão ${exp.n}: +${exp.d} de dano contundente`);
     if(t.grauF) o.burn=p=>t.elem==="Katon"?Math.max(10,10*Math.max(1,p))*t.grauF+5*num(SA.katon):Math.max(5,5*Math.max(1,p))*t.grauF;
     else if(exp) o.burn=p=>Math.max(5,5*Math.max(1,p))*exp.g;
     if(t.sangra) o.bleed=p=>Math.max(3,3*Math.max(1,p))+(t.elem==="Fūton"?2*num(SA.futon):0);
     o.formula=`Dano = ${base} × (1 + ${t.pPos}% × p)${t.pNeg!==t.pPos?` (p negativa: ${t.pNeg}% por ponto)`:""}${exp?` + ${exp.d}`:""}`;
-    if(["S","S+"].includes(t.rank)) o.notes.push(["bad",`Rank ${t.rank}: morte instantânea se acertar, salvo se a defesa reduzir o dano ao nível de Rank A (400).`]);
+    if(["S","S+"].includes(t.rank)) o.morte=["bad",`Rank ${t.rank}: morte instantânea se acertar, salvo se a defesa reduzir o dano ao nível de Rank A (400).`];
     if(nag&&t.elem==="Katon") o.notes.push(["","Chakra Nagashi com Katon: queimadura de 2º grau por turno."]);
     o.label=t.nome;
   } else {
@@ -678,27 +709,48 @@ function attackSide(A,dA,mv,W){
     if(ma){extra+=ma;o.steps.push(`Mestre das Armas +${ma}`);}
     if(rival){extra+=rival;o.steps.push("Rival +50");}
     o.atk=dA.F; o.atkN=`Força ${dA.F}`; o.cost=0;
-    if(o.kind==="cortante"){ o.base=15+extra; o.dmg=()=>15+extra; o.bleed=p=>Math.max(3,3*Math.max(1,p)); o.formula=`Dano = 15 + ${extra} = ${15+extra} (+ sangramento de 3 × p por turno)`; }
-    else { o.base=15+extra; o.dmg=p=>15+5*Math.max(1,p)+extra; o.formula=`Dano = 15 + 5 × p + ${extra}`; if(o.kind==="queimadura") o.burn=p=>Math.max(5,5*Math.max(1,p)); }
+    if(o.kind==="cortante"){ o.base=15+extra; o.dmg=(p,desc=0)=>desc?Math.max(0,15+extra-desc):15+extra; o.bleed=p=>Math.max(3,3*Math.max(1,p)); o.formula=`Dano = 15 + ${extra} = ${15+extra} (+ sangramento de 3 × p por turno)`; }
+    else { o.base=15+extra; o.dmg=(p,desc=0)=>desc&&15+extra<=desc?0:15+5*Math.max(1,p)+extra-desc; o.formula=`Dano = 15 + 5 × p + ${extra}`; if(o.kind==="queimadura") o.burn=p=>Math.max(5,5*Math.max(1,p)); }
+    o.total=o.base;
     o.label=W?`golpe com ${W.nome}`:"golpe básico";
     o.notes.push(["","Golpes básicos usam potência mínima 1."]);
   }
   if(o.costExtra) o.notes.push(["",`Custo extra de chakra: ${o.costExtra}.`]);
   return o;
 }
+/* Técnica usada para defender: quanto soma na potência (def) e quanto dano segura (forca) */
+function defesaJutsu(D,dD,npc){
+  const i=$("c-deftec").value, daFicha=!npc&&i!==""?D.tecnicas[+i]:null;
+  const t=tech(D,daFicha||{nome:(npc&&$("c-defnome").value.trim())||"técnica defensiva",rank:$("c-defrank").value,tipo:$("c-defattr").value==="nin"?"Ninjutsu":"Taijutsu",classe:"Defensivo"},dD);
+  $("c-defforca").placeholder="tabela: "+t.poder;
+  const v=$("c-defforca").value;
+  return {nome:t.nome,rank:t.rank,def:t.atk,defN:`${t.nome} (${t.rank}), ${t.atkN}`,forca:v!==""?Math.max(0,+v||0):t.poder,daFicha:!!daFicha};
+}
 function calc(){
-  const out=$("c-out");
-  const A0=people.find(x=>x.id===$("c-atk").value);
-  if(!A0){out.innerHTML=`<div class="empty">Cadastre um ninja para calcular um golpe.</div>`;return;}
+  const out=$("c-out"), ini=$("c-atk").value==="__npc";
+  const A0=ini?inimigoAtacante():people.find(x=>x.id===$("c-atk").value);
+  if(!A0||(ini&&!people.length)){out.innerHTML=`<div class="empty">Cadastre um ninja para calcular um golpe.</div>`;return;}
   const npc=$("c-def").value==="__npc"||!people.some(x=>x.id===$("c-def").value);
   const A=norm(A0), dA=derive(A), TA=A.tal;
-  const mv=$("c-move").value, wi=$("c-weap").value, W=wi!==""?A.armas[+wi]:null;
+  const mv=ini?"t0":$("c-move").value, wi=ini?"":$("c-weap").value, W=wi!==""?A.armas[+wi]:null;
   const o=attackSide(A,dA,mv,W);
-  $("c-weap-w").hidden=o.isT&&!TAI_LIKE.has(o.t.tipo);
-  const dt=$("c-deftype").value;
-  ["c-deftype-w","c-dhp-w","c-defopts","c-dice-w"].forEach(id=>$(id).hidden=npc);
-  $("c-defrank-w").hidden=npc||o.gen||dt!=="jutsu"; $("c-defattr-w").hidden=npc||o.gen||dt!=="jutsu"; if(!npc) $("c-deftype-w").hidden=o.gen;
-  if(npc){
+  $("c-weap-w").hidden=ini||(o.isT&&!TAI_LIKE.has(o.t.tipo));
+  const dt=$("c-deftype").value, jut=!o.gen&&dt==="jutsu";
+  // Sobre o NPC que defende: com o atributo dele a conta sai completa; sem ele, sai a tabela por potência
+  const nattr=$("c-nattr").value, npcSabe=npc&&(o.gen||dt!==""), completo=!npc||(npcSabe&&nattr!=="");
+  const nk=o.gen?"int":dt==="esquiva"?"vel":dt==="bloqueio"?"for":$("c-defattr").value;
+  $("c-nattr-n").textContent=ATTRS.find(x=>x[0]===nk)[1]+" do NPC";
+  const nfor=$("c-nfor").value, pedeForca=npcSabe&&o.phys&&dt!=="bloqueio";
+  const D=npc?norm({nome:"NPC",attrs:{...(pedeForca?{for:Math.max(0,num(nfor))}:{}),[nk]:Math.max(0,num(nattr))}}):norm(people.find(x=>x.id===$("c-def").value));
+  const dD=derive(D), TD=D.tal, dj=jut?defesaJutsu(D,dD,npc):null, desc=dj?dj.forca:0;
+  $("c-deftype-w").hidden=o.gen;
+  $("c-nattr-w").hidden=!npcSabe; $("c-nfor-w").hidden=!pedeForca;
+  $("c-dhp-w").hidden=$("c-dice-w").hidden=!completo; $("c-defopts").hidden=!completo||(npc&&!o.gen);
+  $("c-defnome-w").hidden=!(jut&&npc); $("c-deftec-w").hidden=!(jut&&!npc); $("c-defforca-w").hidden=!jut;
+  $("c-defrank-w").hidden=$("c-defattr-w").hidden=!jut||dj.daFicha;
+  const passa=desc?Math.max(0,(o.total||0)-desc):0;
+  const choque=dj&&desc?`Choque de técnicas: ${o.total} do ataque − ${desc} de ${dj.nome} = ${passa} que passa da defesa`:"";
+  if(!completo){
     if(o.gen){
       const t=o.t;
       out.innerHTML=`<div><h3>Ataque de ${esc(A.nome)}</h3><div class="big" style="margin-top:6px">${t.poder===Infinity?"Derrota":fmt(t.poder)}</div><div class="note">${t.poder===Infinity?"Rank S+: se funcionar, o alvo é derrotado":"dano psicológico de "+esc(t.nome)} · custo ${fmt(t.custo)} CH</div></div>
@@ -707,52 +759,65 @@ function calc(){
       <div class="callout">O Kai custa ao alvo o mesmo chakra do genjutsu${TA.mGen&&A.attrs.gen>=6&&R.order[t.rank]>=3?" e 2 de Vigor (Mestre em Genjutsu)":""}. Crítico (se a intenção for dano): ${({C:"dois dados 10",B:"um dado 10",A:"um dado 10",S:"um dado 9 ou 10"})[t.rank.replace("—","")]||"não tem"}.</div>`;
       return;
     }
-    const ps=[1,2,3,4,5,6,8,10];
+    const ps=[1,2,3,4,5,6,8,10], segurou=desc>0&&!passa;
     out.innerHTML=`<div><h3>Ataque de ${esc(A.nome)}</h3><div class="big" style="margin-top:6px">${fmt(o.isT?o.base:o.dmg(1))}</div><div class="note">${o.isT?`força de ${esc(o.label)} para citar no post`:`dano mínimo de ${esc(o.label)} (com p 1)`} · ataque ${o.atk} para a potência${o.cost?` · custo ${fmt(o.cost)} CH`:""}</div></div>
-      <div class="steps">${esc([...o.steps,`Ataque para a potência: ${o.atkN} = ${o.atk}`,`Potência (p) = 2d10 + ${o.atk} − (11 + defesa do NPC)`,o.formula].join("\n"))}</div>
-      <div><h3>Dano conforme a potência</h3><div class="tablewrap" style="margin-top:8px"><table><thead><tr><th>p</th>${ps.map(p=>`<th class="num">${p}</th>`).join("")}</tr></thead><tbody>
-        <tr><td>Dano</td>${ps.map(p=>`<td class="num">${fmt(o.dmg(p))}</td>`).join("")}</tr>
+      <div class="steps">${esc([...o.steps,`Ataque para a potência: ${o.atkN} = ${o.atk}`,`Potência (p) = 2d10 + ${o.atk} − (11 + defesa do NPC)`,o.formula,...(choque?[choque]:[])].join("\n"))}</div>
+      ${choque?`<div class="callout ${segurou?"bad":""}">${segurou?`A técnica do NPC (força ${fmt(desc)}) segura todo o ataque: nenhum dano passa.`:`A técnica do NPC segura ${fmt(desc)}. Passam ${fmt(passa)} de dano, e a potência só aumenta essa parte.`}</div>`:""}
+      ${segurou?"":`<div><h3>Dano conforme a potência</h3><div class="tablewrap" style="margin-top:8px"><table><thead><tr><th>p</th>${ps.map(p=>`<th class="num">${p}</th>`).join("")}</tr></thead><tbody>
+        <tr><td>Dano</td>${ps.map(p=>`<td class="num">${fmt(o.dmg(p,desc))}</td>`).join("")}</tr>
         ${o.burn?`<tr><td>Queimadura/turno</td>${ps.map(p=>`<td class="num">${fmt(o.burn(p))}</td>`).join("")}</tr>`:""}
         ${o.bleed?`<tr><td>Sangramento/turno</td>${ps.map(p=>`<td class="num">${fmt(o.bleed(p))}</td>`).join("")}</tr>`:""}
-      </tbody></table></div><p class="note" style="margin-top:6px">O narrador calcula a defesa do NPC e escolhe a coluna. ${o.phys?"A resistência física do NPC (Força) ainda é descontada do dano. ":""}Um dado 10 é crítico.</p></div>
-      ${o.notes.map(([c,x])=>`<div class="callout ${c}">${esc(x)}</div>`).join("")}`;
+      </tbody></table></div><p class="note" style="margin-top:6px">O narrador calcula a defesa do NPC e escolhe a coluna. Se você souber o atributo do NPC, escolha a defesa dele e preencha: a conta sai completa. ${o.phys?"A resistência física do NPC (Força) ainda é descontada do dano. ":""}Um dado 10 é crítico.</p></div>`}
+      ${[...(o.morte&&!segurou?[o.morte]:[]),...o.notes].map(([c,x])=>`<div class="callout ${c}">${esc(x)}</div>`).join("")}`;
     return;
   }
-  // Contra outro ninja do hub
-  const D=norm(people.find(x=>x.id===$("c-def").value)), dD=derive(D), TD=D.tal;
+  // Conta completa, com os dados rolados
   const d1=Math.max(1,Math.min(10,+$("c-d1").value||1)), d2=Math.max(1,Math.min(10,+$("c-d2").value||1));
-  const dhp=+$("c-dhp").value||dD.hp, cic=$("c-cic")?.checked&&!$("c-cic").closest("label").hidden;
+  const temHP=!npc||num($("c-dhp").value)>0, dhp=+$("c-dhp").value||(npc?Infinity:dD.hp), cic=$("c-cic")?.checked&&!$("c-cic").closest("label").hidden;
   let def, defN;
   if(o.gen){ def=(D.attrs.int|0)+(TD.calmo?1:0)+($("c-shar").checked?1:0); defN=`Inteligência ${D.attrs.int|0}${TD.calmo?" +1 Calmo":""}${$("c-shar").checked?" +1 Sharingan":""}`; }
   else if(dt==="esquiva"){def=dD.V;defN=`esquiva, Velocidade ${dD.V}`;}
   else if(dt==="bloqueio"){def=dD.F;defN=`bloqueio, Força ${dD.F}`;}
-  else {const r=$("c-defrank").value,k=$("c-defattr").value; def=(D.attrs[k]|0)+R.pts[r]; defN=`técnica ${r}, ${k==="nin"?"Ninjutsu":"Taijutsu"} ${D.attrs[k]|0} + rank ${R.pts[r]}`;}
+  else {def=dj.def;defN=dj.defN;}
   const p=(d1+d2+o.atk)-(11+def), crit=d1===10||d2===10, dbl=d1===10&&d2===10;
   const steps=[...o.steps,`Ataque: ${o.atkN} = ${o.atk}`,`Defesa: ${defN} = ${def}`,`p = (${d1} + ${d2} + ${o.atk}) − (11 + ${def}) = ${p}`];
   const notes=[...o.notes]; let big, sub;
   if(o.gen){
     const t=o.t, kaiAuto=dD.maxGen>R.order[t.rank], usedKai=$("c-kai").checked, works=!usedKai||(!kaiAuto&&p>0);
     big=works?"Funciona":"Quebrado"; sub=!usedKai?"sem Kai, a ilusão entra em efeito":kaiAuto?"Kai automático: o defensor usa genjutsu de rank maior":p<=0?"o Kai quebrou a ilusão":"o Kai falhou";
-    if(works&&t.poder===Infinity) notes.push(["bad","Rank S+: o alvo é derrotado."]); else if(works&&t.poder) notes.push([t.poder>dhp?"bad":"",`Dano psicológico: ${fmt(t.poder)}. Se o acumulado passar do HP atual (${fmt(dhp)}), o alvo é derrotado.`]);
+    if(works&&t.poder===Infinity) notes.push(["bad","Rank S+: o alvo é derrotado."]); else if(works&&t.poder) notes.push([t.poder>dhp?"bad":"",`Dano psicológico: ${fmt(t.poder)}. Se o acumulado passar do HP atual${temHP?` (${fmt(dhp)})`:""}, o alvo é derrotado.`]);
   } else {
-    let dano=o.dmg(p); steps.push(`${o.formula} → ${dano}`);
-    if(o.phys){ let res=dD.forR; if(W&&W.perito&&num(A.sec.bukijutsu)){const ig=3*num(A.sec.bukijutsu);res-=ig;steps.push(`Bukijutsu ignora ${ig} de resistência`);} dano=Math.max(0,dano-res); steps.push(`Resistência física do defensor ${res>=0?"−":"+"}${Math.abs(res)} → ${dano}`); }
-    if(cic){dano=Math.ceil(dano*1.5);steps.push(`Cicatriz ×1,5 → ${dano}`);}
+    let dano=o.dmg(p,desc); const segurou=desc>0&&!passa;
+    if(choque) steps.push(choque);
+    steps.push(segurou?"Nada passou da defesa → 0":choque?`Potência só no que passou → ${dano}`:`${o.formula} → ${dano}`);
+    if(o.phys&&npc&&pedeForca&&nfor==="") notes.push(["","Falta descontar a resistência física: preencha a Força do NPC, se souber."]);
+    else if(o.phys&&!segurou){ let res=dD.forR; if(W&&W.perito&&num(A.sec.bukijutsu)){const ig=3*num(A.sec.bukijutsu);res-=ig;steps.push(`Bukijutsu ignora ${ig} de resistência`);} dano=Math.max(0,dano-res); steps.push(`Resistência física do defensor ${res>=0?"−":"+"}${Math.abs(res)} → ${dano}`); }
+    if(cic&&!segurou){dano=Math.ceil(dano*1.5);steps.push(`Cicatriz ×1,5 → ${dano}`);}
     big=fmt(dano); sub=`dano de ${o.label}`;
     const after=dhp-dano, lv=wound(after,dD.hp).n;
-    notes.unshift([after<=0?"bad":"",`HP do defensor: ${fmt(dhp)} → ${fmt(after)} (${lv.toLowerCase()}).${after<=0?" Derrota: gasta Pontos de Sorte.":""}`]);
-    if(o.burn) notes.push(["",`Queimadura: ${fmt(o.burn(p))} por turno.`]);
-    if(o.bleed) notes.push(["",`Sangramento: ${fmt(o.bleed(p))} por turno.`]);
-    if(crit) notes.unshift(["bad",critText(o.kind,lv,dbl)]);
+    // Morte instantânea do Rank S/S+: não vale se a defesa baixou o dano para 400 ou menos
+    if(o.morte&&!segurou) notes.unshift(desc&&dano<=R.poder.A?["",`Rank ${o.t.rank}: sem morte instantânea, porque a defesa baixou o dano para ${fmt(dano)} (até 400).`]:o.morte);
+    if(segurou) notes.unshift(["",`${dj.nome} (força ${fmt(desc)}) segurou todo o ataque (${fmt(o.total)}).`]);
+    else {
+      if(!npc) notes.unshift([after<=0?"bad":"",`HP do defensor: ${fmt(dhp)} → ${fmt(after)} (${lv.toLowerCase()}).${after<=0?" Derrota: gasta Pontos de Sorte.":""}`]);
+      else if(temHP) notes.unshift([after<=0?"bad":"",`HP do NPC: ${fmt(dhp)} → ${fmt(after)}.${after<=0?" NPC derrotado.":""}`]);
+      if(o.burn) notes.push(["",`Queimadura: ${fmt(o.burn(p))} por turno.`]);
+      if(o.bleed) notes.push(["",`Sangramento: ${fmt(o.bleed(p))} por turno.`]);
+      if(crit) notes.unshift(["bad",npc?"Crítico! O efeito depende de quão ferido o NPC ficou; o narrador define.":critText(o.kind,lv,dbl)]);
+    }
   }
   out.innerHTML=`<div><h3>Resultado</h3><div class="big" style="margin-top:6px">${big}</div><div class="note">${esc(sub)} · potência ${p}${crit?" · <b class='badc'>crítico</b>":""}</div></div>
     <div class="steps">${esc(steps.join("\n"))}</div>
     ${notes.map(([c,x])=>`<div class="callout ${c}">${esc(x)}</div>`).join("")}
     <p class="note">O hub assume que o golpe acertou. Danos e custos arredondam para cima.</p>`;
 }
-["c-move","c-weap","c-deftype","c-defrank","c-defattr","c-d1","c-d2","c-dhp"].forEach(id=>$(id).addEventListener("input",calc));
-$("c-atk").addEventListener("input",()=>{refreshAtk();calc();});
-$("c-def").addEventListener("input",()=>{refreshDef();calc();});
+/* Nome de técnica do fórum: preenche rank, tipo e elemento sozinho */
+$("c-i-nome").addEventListener("input",()=>{const r=jinfo($("c-i-nome").value); if(r){const t=fromDB(r); $("c-i-rank").value=t.rank; $("c-i-tipo").value=t.tipo; $("c-i-elem").value=t.elem;}});
+$("c-defnome").addEventListener("input",()=>{const r=jinfo($("c-defnome").value); if(r){const t=fromDB(r); if(t.rank!=="E") $("c-defrank").value=t.rank; $("c-defattr").value=TAI_LIKE.has(t.tipo)?"tai":"nin";}});
+$("c-deftec").addEventListener("input",()=>{$("c-defforca").value="";});
+["c-move","c-weap","c-deftype","c-defrank","c-defattr","c-d1","c-d2","c-dhp","c-i-nome","c-i-tipo","c-i-rank","c-i-elem","c-i-attr","c-i-dano","c-i-ef","c-defnome","c-deftec","c-defforca","c-nattr","c-nfor"].forEach(id=>$(id).addEventListener("input",calc));
+$("c-atk").addEventListener("input",()=>{const d=$("c-def").value; refreshAtk(); refreshDefensores(); if($("c-def").value!==d) refreshDef(); calc();});
+$("c-def").addEventListener("input",()=>{$("c-deftec").value=""; $("c-defforca").value=""; refreshDef(); calc();});
 $("c-roll").onclick=()=>{$("c-d1").value=1+Math.floor(Math.random()*10);$("c-d2").value=1+Math.floor(Math.random()*10);calc();};
 
 /* ===== Tabelas de referência ===== */

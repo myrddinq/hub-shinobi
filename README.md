@@ -13,6 +13,7 @@ Calculadora e fichas para o **Dattebayo! RPG** (fórum de Naruto em dattebayo.ni
   1. Na tela de nova ficha, abra **Importar da ficha do fórum** e arraste o botão **Ler ficha → Hub Shinobi** para a barra de favoritos.
   2. Entre na sua ficha no dattebayo.ninja (logado) e clique no favorito. O hub abre com os dados preenchidos; confira e clique em **Salvar**.
   3. Sem barra de favoritos: use **Copiar script do console**, abra a ficha, aperte F12 → Console, cole e aperte Enter.
+- **Calculadora de golpe contra NPC:** escolha “NPC / inimigo” em quem ataca ou em quem defende e digite a técnica e o dano dela. Não precisa criar ficha para o NPC.
 - **Tira-dúvidas (IA):** botão no canto de baixo da tela, em todas as abas. Abre um chat que responde dúvidas sobre as regras do fórum e sobre a build do ninja aberto, lembra da conversa e avisa quando o ninja passa de 6 habilidades base. Para ligar a IA, siga o [passo a passo](worker/LEIA-ME.md).
 - Os dados das regras (`build.json`, `jutsus.json`) foram lidos de dattebayo.ninja em 05/12/2026. Para atualizar, veja **Atualizar os dados do fórum** abaixo.
 
