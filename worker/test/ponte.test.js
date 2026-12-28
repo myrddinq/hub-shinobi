@@ -124,3 +124,13 @@ test("aplica o limite por pessoa", async () => {
   const r = await ponte.fetch(pedir({ pergunta: "oi" }), e);
   assert.equal(r.status, 429);
 });
+
+test("busca as regras das habilidades candidatas à sinergia", async () => {
+  const enche = Array.from({ length: 40 }, (_, i) => `# Página ${i}\nninja sinergia ${"x ".repeat(1500)}`).join("\n\n");
+  regras = `${enche}\n\n# Habilidades Base e Técnicas\nHabilidade Base: Chidori\nRegra 77: pede olho que acompanhe a velocidade.`;
+  const mod = await import("../src/index.js?sinergia");
+  respostaFalsa = ok("ok");
+  await mod.default.fetch(pedir({ pergunta: "monte uma sinergia", ninja: { candidatas_habilidades_base: [{ nome: "Chidori" }] } }), env());
+  assert.match(ultimoPedido.body.system_instruction, /Regra 77/);
+  regras = "";
+});
