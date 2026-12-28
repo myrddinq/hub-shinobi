@@ -171,3 +171,12 @@ header.top{position:relative}
 #cl-det td{vertical-align:top}
 .cl-box{border:1px solid var(--line);border-radius:8px;padding:10px 12px}
 .cl-box:empty{display:none}
+
+/* ===== O que não combina (conflitos.js) ===== */
+.cf-selo{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;font-size:12px;font-weight:700;line-height:1;vertical-align:1px;background:var(--cf);color:var(--panel)}
+.cf-proibido{--cf:var(--seal)} .cf-naosoma{--cf:var(--warn)} .cf-atrapalha{--cf:var(--muted)}
+.cf-n{display:inline-block;font-size:11.5px;font-weight:600;padding:1px 8px;border-radius:999px;border:1px solid currentColor;color:var(--cf);white-space:nowrap;margin-right:4px}
+.cf-box{border:1px solid var(--warn);border-radius:8px;padding:10px 12px;font-size:13px}
+.cf-box summary{cursor:pointer;font-weight:600}
+.cf-box ul,.cf-lista{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:10px}
+.cf-box p,.cf-lista p{margin:3px 0 0}
