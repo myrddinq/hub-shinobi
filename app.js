@@ -161,6 +161,7 @@ function tech(p0,t,d,opt){
 let people=[], selId=null, editing=false, db=null, canWrite=true, local=false, SAMPLE=null, MCP=null;
 
 /* ===== Database de técnicas do fórum (jutsus.json) ===== */
+let DADOS=Promise.resolve(); // fica pronto quando jutsus.json e build.json chegam (veja boot)
 let JDB=[]; const JMAP=new Map();
 const nkey=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\s+/g," ").trim();
 const RNG={C:"Curto 0-5m",M:"Médio 5-10m",L:"Longo 10m+"};
@@ -208,25 +209,40 @@ function heuristic(text){
   else if(/Identifica[cç][aã]o\s*\n/i.test(text)){ const id=text.match(/Identifica[cç][aã]o\s*\n+\s*(.+)\n+\s*(.+)\n+\s*(.+)\n+\s*(.+)/i); if(id){ o.nome=id[1].trim().slice(0,80); if(/genin|ch[uū]nin|j[oō]nin|kage|estudante/i.test(id[3])) o.graduacao=id[3].trim(); if(!/ativa|periculosidade/i.test(id[4])) o.cla=id[4].trim().slice(0,40); } }
   else { const nm=text.match(/Nome\s*[:\-–]\s*(.+)/i); if(nm) o.nome=nm[1].trim().slice(0,80); const cl=text.match(/Cl[aã]\s*[:\-–]\s*(.+)/i); if(cl) o.cla=cl[1].trim().slice(0,40); }
   const per=text.match(/Periculosidade:?\s*(\d+)/i); if(per) o.peric=+per[1];
-  const hpm=text.match(/Vitalidade \(HP\)\s*\n\s*(\d+)/i); if(hpm) o.hpMax=+hpm[1];
-  const chm=text.match(/\n\s*Chakra\s*\n\s*(\d+)\s*\n\s*Base/i); if(chm) o.chMax=+chm[1];
+  // O fórum escreve milhar com ponto ("1.200"), então o ponto é tirado antes de virar número
+  const mil=v=>+v.replace(/\./g,"");
+  const hpm=text.match(/Vitalidade \(HP\)\s*\n\s*([\d.]+)/i); if(hpm) o.hpMax=mil(hpm[1]);
+  const chm=text.match(/\n\s*Chakra\s*\n\s*([\d.]+)\s*\n\s*Base/i); if(chm) o.chMax=mil(chm[1]);
   const attrPart=(text.match(/Atributos Prim[aá]rios[\s\S]*?(?=Atributos Secund[aá]rios|$)/i)||[text])[0];
   ATTRS.forEach(([k,n])=>{const m=attrPart.match(new RegExp("(?:^|\\n)\\s*"+n.replace(/ /g,"\\s+")+"\\s*[:\\-–]?\\s*(\\d)","i"))||text.match(new RegExp(n.replace(/ /g,"\\s+")+"\\s*[:\\-–]?\\s*(\\d)","i")); if(m) o.attrs[k]=+m[1];});
   const secPart=(text.match(/Atributos Secund[aá]rios([\s\S]*?)(?=Vantagens e Desvantagens|$)/i)||[])[1]||"";
   SECS.forEach(([k,n])=>{const m=secPart.match(new RegExp(n+"\\s*\\n?\\s*(\\d+)\\s*/\\s*1[05]","i")); if(m&&+m[1]>0) o.sec[k]=+m[1];});
-  let talPart=(text.match(/Vantagens iniciais([\s\S]*?)(?=Habilidades Base e Jutsus|$)/i)||[])[1];
-  if(!talPart) talPart=text.replace(/Amor e Rival[\s\S]*?(?=Vantagens|$)/i,"");
-  const low=talPart.toLowerCase();
-  ALL_TAL.forEach(([k,n])=>{ if(low.includes(n.toLowerCase())) o.tal[k]=true; });
-  const hbPart=(text.match(/Habilidades Base e Jutsus Extras([\s\S]*?)(?=Jutsus extras|Acesso a t[eé]cnicas|$)/i)||[])[1]||"";
-  const hbs=[...hbPart.matchAll(/\n\s*([^\n]+)\n\s*Ativa/g)].map(m=>m[1].trim()).filter(x=>x&&!/carregando/i.test(x));
-  if(hbs.length){ o.hbCount=hbs.length; o.hbs=hbs; }
-  if(hbs.some(h=>/^sharingan$/i.test(h))) o.habilidades=[{nome:"Sharingan (1 tomoe)",ativ:20,turno:20,percep:4,apt:0}];
-  const jPart=nkey((text.match(/Habilidades Base e Jutsus Extras([\s\S]*?)(?=Acesso a t[eé]cnicas|Hist[oó]ria|$)/i)||[,""])[1]||text);
-  const found=JDB.filter(r=>r[0].length>4&&jPart.includes(nkey(r[0])));
+  // Talentos: na página do fórum, cada linha é lida com a origem (talentos.js). Em texto solto, procura só os nomes da calculadora.
+  o.avisos=[];
+  const lt=lerTalentos(text,BD?BD.t:[]);
+  if(lt){
+    o.talOrig={};
+    lt.itens.forEach(({t,orig})=>{ const peso=/^sobrepeso-(\d)0kg/.exec(t.s), k=peso?"sobrepeso":TALK.get(nkey(t.n))||t.s;
+      if(peso) o.sobrepeso=+peso[1]; else o.tal[k]=true; if(orig) o.talOrig[k]=orig; });
+    o.avisos.push(...lt.desconhecidos);
+  } else {
+    const low=text.replace(/Amor e Rival[\s\S]*?(?=Vantagens|$)/i,"").toLowerCase();
+    ALL_TAL.forEach(([k,n])=>{ if(low.includes(n.toLowerCase())) o.tal[k]=true; });
+  }
+  // Habilidades base e técnicas
+  const lh=lerHabilidades(text,BD?BD.h.map(h=>h.n):[],n=>JMAP.has(nkey(n)));
+  let found;
+  if(lh){
+    if(lh.hbs.length){ o.hbCount=lh.hbs.length; o.hbs=lh.hbs; }
+    if(lh.tomoe) o.habilidades=[{nome:`Sharingan (${lh.tomoe} tomoe)`,ativ:20,turno:20,percep:lh.tomoe>1?5:4,apt:lh.tomoe>2?1:0}];
+    const linhas=new Set(lh.linhas.map(nkey)); found=JDB.filter(r=>linhas.has(nkey(r[0])));
+    if(JDB.length) o.avisos.push(...lh.desconhecidas);
+  } else { const tudo=nkey(text); found=JDB.filter(r=>r[0].length>4&&tudo.includes(nkey(r[0]))); }
   if(found.length) o.tecnicas=found.map(fromDB);
   return o;
 }
+// Chaves de talento válidas: as da calculadora (ex.: "calmo") e os endereços do catálogo (ex.: "pericia-elemental-katon")
+const talChaves=x=>Object.keys(x).filter(k=>ALL_TAL.some(([a])=>a===k)||/^[a-z0-9]+(-[a-z0-9]+)*$/.test(k)&&k.length<=80).slice(0,120);
 function sanitize(o){
   const out={}; if(!o||typeof o!=="object") return out;
   ["nome","jogador","cla","graduacao"].forEach(k=>{ if(typeof o[k]==="string"&&o[k].trim()) out[k]=o[k].trim().slice(0,80); });
@@ -234,7 +250,9 @@ function sanitize(o){
   if(+o.peric>=10) out.peric=Math.round(+o.peric); if(+o.hbCount>0) out.hbCount=Math.min(6,Math.round(+o.hbCount));
   if(o.attrs&&typeof o.attrs==="object"){ out.attrs={}; ATTRS.forEach(([k])=>{ const v=o.attrs[k]; if(v!==""&&v!=null&&!Number.isNaN(+v)) out.attrs[k]=Math.max(0,Math.min(6,Math.round(+v))); }); }
   if(o.sec&&typeof o.sec==="object"){ out.sec={}; SECS.forEach(([k])=>{ const v=+o.sec[k]; if(v>0) out.sec[k]=Math.min(15,Math.round(v)); }); }
-  if(o.tal&&typeof o.tal==="object"){ out.tal={}; ALL_TAL.forEach(([k])=>{ if(o.tal[k]===true) out.tal[k]=true; }); }
+  if(o.tal&&typeof o.tal==="object"){ out.tal={}; talChaves(o.tal).forEach(k=>{ if(o.tal[k]===true) out.tal[k]=true; }); }
+  if(o.talOrig&&typeof o.talOrig==="object"){ out.talOrig={}; talChaves(o.talOrig).forEach(k=>{ if(Object.hasOwn(TAL_ORIG,o.talOrig[k])) out.talOrig[k]=o.talOrig[k]; }); }
+  if(+o.sobrepeso>0) out.sobrepeso=Math.min(3,Math.round(+o.sobrepeso));
   const fixRank=r=>{r=String(r||"").trim().toUpperCase().replace(/^RANK\s*/,"").replace("-","—"); if(r==="—") r="—C"; return R.ranks.includes(r)?r:"C";};
   if(Array.isArray(o.tecnicas)) out.tecnicas=o.tecnicas.filter(t=>t&&t.nome).slice(0,40).map(t=>({nome:String(t.nome).slice(0,80),rank:fixRank(t.rank),tipo:TIPOS.includes(t.tipo)?t.tipo:"Ninjutsu",classe:CLASSES.includes(t.classe)?t.classe:"Ofensivo",elem:ELEM.includes(t.elem)?t.elem:"—",alcance:String(t.alcance||"").slice(0,40)}));
   if(Array.isArray(o.habilidades)) out.habilidades=o.habilidades.filter(h=>h&&h.nome).slice(0,12).map(h=>({nome:String(h.nome).slice(0,60),ativ:Math.max(0,+h.ativ||0),turno:Math.max(0,+h.turno||0),percep:Math.max(0,+h.percep||0),apt:Math.max(0,+h.apt||0)}));
@@ -243,21 +261,26 @@ function sanitize(o){
   return out;
 }
 function mergeImport(draft,imp){
-  ["nome","jogador","cla","graduacao","hpMax","chMax","peric","hbCount"].forEach(k=>{ if(imp[k]!=null) draft[k]=imp[k]; });
+  ["nome","jogador","cla","graduacao","hpMax","chMax","peric","hbCount","sobrepeso"].forEach(k=>{ if(imp[k]!=null) draft[k]=imp[k]; });
   if(imp.attrs) draft.attrs={...(draft.attrs||{}),...imp.attrs};
   if(imp.sec) draft.sec={...(draft.sec||{}),...imp.sec};
   if(imp.tal) draft.tal={...(draft.tal||{}),...imp.tal};
+  if(imp.talOrig) draft.talOrig={...(draft.talOrig||{}),...imp.talOrig};
   if(imp.hbs&&imp.hbs.length) draft.hbs=imp.hbs;
+  // O Sharingan evoluiu? Tira o nível antigo para não ficar repetido
+  const tomoe=h=>/^sharingan \(\d tomoe\)$/i.test(h.nome||""); if((imp.habilidades||[]).some(tomoe)) draft.habilidades=(draft.habilidades||[]).filter(h=>!tomoe(h));
   ["tecnicas","habilidades","armas"].forEach(k=>{ if(imp[k]&&imp[k].length){ const names=new Set(imp[k].map(x=>x.nome.toLowerCase())); draft[k]=(draft[k]||[]).filter(x=>!names.has(String(x.nome||"").toLowerCase())).concat(imp[k]); } });
   return draft;
 }
-function countImport(imp){ const n=Object.keys(imp.attrs||{}).length, t=Object.keys(imp.tal||{}).length; return `${n} atributo(s), ${t} vantagem(ns)/desvantagem(ns), ${(imp.tecnicas||[]).length} técnica(s), ${(imp.habilidades||[]).length} habilidade(s), ${(imp.armas||[]).length} arma(s)`; }
+function countImport(imp){ const n=Object.keys(imp.attrs||{}).length, t=Object.keys(imp.tal||{}).length+(imp.sobrepeso?1:0); return `${n} atributo(s), ${t} vantagem(ns)/desvantagem(ns), ${(imp.hbs||[]).length} habilidade(s) base, ${(imp.tecnicas||[]).length} técnica(s), ${(imp.habilidades||[]).length} habilidade(s) com custo, ${(imp.armas||[]).length} arma(s)`; }
 async function parseSheet(text,onMsg){
+  onMsg("Lendo a ficha…"); await DADOS; // sem o catálogo do fórum, os talentos e as técnicas não seriam reconhecidos
+  if(BD&&BD.erro) throw new Error("Não deu para carregar a lista de talentos do hub. Recarregue a página e tente de novo.");
   if(SAMPLE){
     try{ onMsg("Lendo a ficha com o Claude… (pode levar alguns segundos)"); const j=await SAMPLE.json(importPrompt(text),{modelTier:"default"}); const imp=sanitize(j); if(imp.tecnicas) imp.tecnicas=imp.tecnicas.map(t=>{const r=jinfo(t.nome); return r?fromDB(r):t;}); return {imp,via:"Claude"}; }
     catch(e){ if(!["not_granted","sampling_disabled","capability_disabled","capability_removed","not_declared"].includes(e.code)){ if(e.code==="rate_limited") throw new Error("Muitas leituras seguidas. Espere um pouco e tente de novo."); if(e.code==="invalid_json") throw new Error("Não consegui entender a ficha. Tente colar só a parte com atributos, vantagens e técnicas."); if(e.code==="prompt_too_large") throw new Error("Texto grande demais. Cole só a parte da ficha."); } }
   }
-  return {imp:sanitize(heuristic(text)),via:"leitura direta da ficha"};
+  const lido=heuristic(text); return {imp:sanitize(lido),avisos:lido.avisos,via:"leitura direta da ficha"};
 }
 async function fetchSheet(url,onMsg){
   if(!MCP) throw new Error("Essa opção só funciona no app do Claude no computador. Use o campo de colar texto.");
@@ -319,7 +342,7 @@ function renderRoster(){
   const el=$("roster");
   if(!people.length){el.innerHTML=`<div class="empty">Nenhuma ficha ainda. Clique em “+ Novo” para cadastrar o primeiro ninja.</div>`;return;}
   el.innerHTML=people.map(p=>`<button class="who" data-id="${esc(p.id)}" aria-pressed="${p.id===selId}"><span class="who-row">${avatar(p,36)}<span style="display:flex;flex-direction:column;gap:2px;min-width:0"><b>${esc(p.nome||"Sem nome")}</b><span>${esc(sub(p))}</span></span></span></button>`).join("");
-  el.querySelectorAll("button.who").forEach(b=>b.onclick=()=>{selId=b.dataset.id;editing=false;renderRoster();renderDetail();});
+  el.querySelectorAll("button.who").forEach(b=>b.onclick=()=>{selId=b.dataset.id;buildAbre(selId);editing=false;renderRoster();renderDetail();});
 }
 
 /* ===== Apagar ficha =====
@@ -349,7 +372,6 @@ function pedirApagar(p0,wrap,voltar){
 }
 
 /* ===== Ficha calculada ===== */
-function talNames(T){return TAL.flatMap(([,l])=>l).filter(([k])=>T[k]).map(([,n])=>n);}
 function renderDetail(){
   const p0=people.find(x=>x.id===selId); const el=$("detail");
   if(!p0){el.innerHTML=`<div class="empty">Escolha um ninja na lista.</div>`;return;}
@@ -357,13 +379,13 @@ function renderDetail(){
   const p=norm(p0), d=derive(p), a=p.attrs, T=p.tal, S=p.sec;
   const techs=p.tecnicas.map(t=>tech(p,t,d));
   const secs=SECS.filter(([k])=>num(S[k]));
-  const tn=talNames(T);
   el.innerHTML=`<div class="stack">
     <div class="spread"><div class="who-row">${avatar(p,64)}<div><h2>${esc(p.nome||"Sem nome")}</h2><div class="note">${esc(sub(p))}</div></div></div>
       <span class="row" id="det-acoes"><button class="btn" id="btn-edit" ${canWrite?"":"disabled"}>Editar ficha</button>${canWrite?`<button class="btn danger" id="btn-del" title="Apagar esta ficha deste navegador">Apagar</button>`:""}</span></div>
     <div id="det-delwrap"></div>
     ${d.warn.map(w=>`<div class="callout">${esc(w)}</div>`).join("")}
     ${typeof cfResumo==="function"&&BD&&!BD.erro?cfResumo(ctxDaFicha(p0),"Não combina nesta ficha"):""}
+    ${talBloco(p,"Qualidades: vantagens e desvantagens")}
     <div><h3>Por turno</h3>
       <div class="stats" style="margin-top:8px">
         <div class="stat"><div class="k">Técnicas</div><div class="v">3</div><div class="s">+${d.ninX} nin · +${d.genX} gen · +${d.taiX} tai${T.mNin&&a.nin>=6?" · +1 nin sem golpe básico":""}</div></div>
@@ -381,7 +403,6 @@ function renderDetail(){
       <div class="attrs" style="margin-top:8px">${ATTRS.map(([k,n])=>`<div class="attr"><span>${n}</span><b>${a[k]|0}</b></div>`).join("")}</div>
       <p class="note" style="margin-top:8px">Golpe físico: +${d.forD} de dano · Resistência física: ${d.forR>=0?"+":""}${d.forR} · Ninjutsus a ${d.ninV||"—"} m/s (em área ${d.ninVA||"—"}) · Some de vista quem estiver 3+ de velocidade abaixo, a ${d.someDe} · Periculosidade ${p.peric}</p>
       ${secs.length?`<div class="chips" style="margin-top:6px">${secs.map(([k,n,h])=>`<span class="chip">${n} ${num(S[k])} · ${h}</span>`).join("")}</div>`:""}
-      ${tn.length?`<div class="chips" style="margin-top:6px">${tn.map(n=>`<span class="chip">${esc(n)}</span>`).join("")}</div>`:""}
     </div>
     <div><h3>Técnicas</h3>
       ${techs.length?`<div class="tablewrap" style="margin-top:8px"><table>
@@ -538,8 +559,13 @@ function renderEditor(p0){
     <div class="form-grid">${ATTRS.map(([k,n])=>`<label class="f">${n}<input id="ed-a-${k}" type="number" min="0" max="6" value="${a[k]|0}"></label>`).join("")}</div>
     <div id="ed-a-msg" aria-live="polite"></div>
     <details class="box"><summary>Atributos secundários</summary><div class="form-grid">${SECS.map(([k,n,h])=>`<label class="f" title="${esc(h)}">${n}<input id="ed-s-${k}" type="number" min="0" max="15" value="${num(p.sec[k])}"></label>`).join("")}</div></details>
-    <details class="box"><summary>Vantagens e desvantagens que mudam as contas</summary><div class="stack tight">${TAL.map(([grp,l])=>`<div><div class="note" style="margin-bottom:4px">${grp}</div><div class="check-grid">${l.map(([k,n])=>`<label class="c"><input type="checkbox" id="ed-t-${k}" ${p.tal[k]?"checked":""}> ${n}</label>`).join("")}</div></div>`).join("")}
-      <div class="form-grid"><label class="f">Sobrepeso (0-3)<input id="ed-sob" type="number" min="0" max="3" value="${p.sobrepeso}"></label><label class="f">Braços perdidos<input id="ed-bra" type="number" min="0" max="2" value="${p.bracos}"></label><label class="f">Pernas perdidas<input id="ed-per" type="number" min="0" max="2" value="${p.pernas}"></label></div></div></details>
+    <h3>Vantagens e desvantagens</h3>
+    <p class="note">Diga de onde veio cada uma: da criação do personagem ou obtida depois. Ao importar do fórum, as vantagens já vêm separadas.</p>
+    <div id="ed-tals" class="stack tight">${talDaFicha(p,true).map(talLinha).join("")}</div>
+    <div class="row"><label class="f" style="flex:1;min-width:220px">Adicionar vantagem ou desvantagem<input id="ed-tsearch" list="tal-list" placeholder="Digite o nome: Iaidō, Calmo…" autocomplete="off"></label><datalist id="tal-list">${[...talOpcoes().keys()].map(n=>`<option value="${esc(n)}"></option>`).join("")}</datalist><button type="button" class="btn primary" id="ed-tadd" style="align-self:end">Adicionar</button></div>
+    <p class="note" id="ed-tmsg" role="status"></p>
+    <div>
+      <div class="form-grid"><label class="f">Sobrepeso (0-3)<input id="ed-sob" type="number" min="0" max="3" value="${p.sobrepeso}"></label><label class="f">Braços perdidos<input id="ed-bra" type="number" min="0" max="2" value="${p.bracos}"></label><label class="f">Pernas perdidas<input id="ed-per" type="number" min="0" max="2" value="${p.pernas}"></label></div></div>
     <div class="spread"><h3>Técnicas</h3><button type="button" class="btn" id="ed-addt">+ Técnica em branco</button></div>
     <div class="row"><label class="f" style="flex:1;min-width:220px">Adicionar da database do fórum<input id="ed-jsearch" list="jdb-list" placeholder="Digite o nome: Katon, Chidori, Doton…" autocomplete="off"></label><button type="button" class="btn primary" id="ed-jadd" style="align-self:end">Adicionar</button></div>
     <p class="note" id="ed-jmsg" role="status">${JDB.length?`${JDB.length} técnicas do fórum disponíveis. Ao escolher uma, rank, tipo, classe, elemento e alcance vêm prontos.`:"Carregando a database de técnicas…"}</p>
@@ -561,8 +587,8 @@ function renderEditor(p0){
     hpMax:n(q("#ed-hp").value),chMax:n(q("#ed-ch").value),peric:+q("#ed-peric").value||10,hbCount:n(q("#ed-hb").value),
     attrs:Object.fromEntries(ATTRS.map(([k])=>[k,Math.max(0,Math.min(6,+q("#ed-a-"+k).value||0))])),
     sec:Object.fromEntries(SECS.map(([k])=>[k,Math.max(0,+q("#ed-s-"+k).value||0)]).filter(([,v])=>v)),
-    // Talentos sem caixinha aqui (ex.: Kanchi, dado pelo clã) continuam como estavam
-    tal:{...Object.fromEntries(Object.entries(p0.tal||{}).filter(([k,v])=>v&&!ALL_TAL.some(([x])=>x===k))),...Object.fromEntries(TAL.flatMap(([,l])=>l).map(([k])=>[k,q("#ed-t-"+k).checked]).filter(([,v])=>v))},
+    tal:Object.fromEntries([...el.querySelectorAll(".tal-row")].map(r=>[r.dataset.k,true])),
+    talOrig:Object.fromEntries([...el.querySelectorAll(".tal-row")].map(r=>[r.dataset.k,r.querySelector("select").value]).concat([["sobrepeso",+q("#ed-sob").value?(p0.talOrig||{}).sobrepeso:""]]).filter(([,v])=>v)),
     sobrepeso:+q("#ed-sob").value||0,bracos:+q("#ed-bra").value||0,pernas:+q("#ed-per").value||0,
     tecnicas:[...el.querySelectorAll(".tech-row")].map(r=>({nome:r.querySelector(".t-nome").value.trim(),rank:r.querySelector(".t-rank").value,tipo:r.querySelector(".t-tipo").value,classe:r.querySelector(".t-classe").value,elem:r.querySelector(".t-elem").value,alcance:r.querySelector(".t-alc").value.trim(),explosao:r.querySelector(".t-exp").value,arma:n(r.querySelector(".t-arma").value),bonus:n(r.querySelector(".t-bonus").value),custo:n(r.querySelector(".t-custo").value),poder:n(r.querySelector(".t-poder").value),natureza:r.querySelector(".t-nat").value,fogo:r.querySelector(".t-fogo").checked,sangra:r.querySelector(".t-sang").checked,assinatura:r.querySelector(".t-ass").checked,extra:r.querySelector(".t-ext").checked})).filter(t=>t.nome),
     habilidades:[...el.querySelectorAll(".hab-row")].map(r=>({nome:r.querySelector(".h-nome").value.trim(),ativ:+r.querySelector(".h-ativ").value||0,turno:+r.querySelector(".h-turno").value||0,percep:+r.querySelector(".h-percep").value||0,apt:+r.querySelector(".h-apt").value||0})).filter(h=>h.nome),
@@ -573,13 +599,13 @@ function renderEditor(p0){
     const bRead=q("#imp-read"), bGo=q("#imp-go"); bRead.disabled=true; if(bGo) bGo.disabled=true;
     try{
       const text=await getText(); if(!text||!text.trim()) throw new Error("Cole o texto da ficha primeiro.");
-      const {imp,via}=await parseSheet(text,impMsg);
+      const {imp,via,avisos}=await parseSheet(text,impMsg);
       if(!Object.keys(imp).some(k=>k==="attrs"?Object.keys(imp.attrs).length:k==="tal"?Object.keys(imp.tal).length:true)) throw new Error("Não achei dados de ficha nesse texto.");
       const draft=mergeImport({...p0,...collect()},imp); renderEditor(draft);
-      const d=$("imp"); if(d) d.open=true; impMsg(`Importado (${via}): ${countImport(imp)}. Confira e clique em Salvar.`);
+      const d=$("imp"); if(d) d.open=true; impMsg(`Importado (${via}): ${countImport(imp)}.${avisos&&avisos.length?` Não reconheci: ${avisos.join(", ")}.`:""}${favoritoVelho?" Seu favorito “Ler ficha” é antigo e pode deixar técnicas de fora: apague-o e arraste o botão de novo.":""} Confira e clique em Salvar.`);
     }catch(e){ impMsg(e.message||String(e)); bRead.disabled=false; if(bGo) bGo.disabled=false; }
   };
-  q("#imp-read").onclick=()=>applyImport(async()=>q("#imp-text").value);
+  q("#imp-read").onclick=ev=>{ if(ev.isTrusted) favoritoVelho=false; applyImport(async()=>q("#imp-text").value); };
   const bml=q("#imp-bm-link"); if(bml) bml.onclick=e=>{ e.preventDefault(); q("#imp-bm-msg").textContent="Esse botão não funciona aqui: arraste-o para a barra de favoritos e clique nele com a ficha do fórum aberta."; };
   const bmc=q("#imp-bm-copy"); if(bmc) bmc.onclick=async()=>{ try{ await navigator.clipboard.writeText(CONSOLE_SCRIPT); q("#imp-bm-msg").textContent="Script copiado. Abra a ficha no fórum, aperte F12 → Console, cole e aperte Enter."; }catch(e){ q("#imp-bm-msg").textContent="Não deu para copiar automaticamente. Selecione e copie o script: "+CONSOLE_SCRIPT; } };
   const go=q("#imp-go"); if(go) go.onclick=()=>applyImport(async()=>{ const u=q("#imp-url").value.trim(); let url; try{url=new URL(u);}catch(e){throw new Error("Cole um link completo, começando com https://");} if(!/(^|\.)dattebayo\.ninja$/.test(url.hostname)) throw new Error("Use um link do dattebayo.ninja."); return fetchSheet(url.href,impMsg); });
@@ -594,6 +620,14 @@ function renderEditor(p0){
   q("#ed-addh").onclick=()=>redraw(d=>d.habilidades.push({nome:"Nova habilidade",ativ:0,turno:0}));
   q("#ed-adda").onclick=()=>redraw(d=>d.armas.push({nome:"Kunai",dano:0,tipo:"cortante"}));
   el.querySelectorAll(".x-del").forEach(b=>b.onclick=()=>b.closest(".item-edit").remove());
+  q("#ed-tals").onclick=e=>{ const b=e.target.closest(".tal-del"); if(b) b.closest(".tal-row").remove(); };
+  const tadd=()=>{ const v=nkey(q("#ed-tsearch").value), msg=q("#ed-tmsg"); if(!v){ msg.textContent="Digite o nome de uma vantagem ou desvantagem."; return; }
+    if(v==="sobrepeso"){ msg.textContent="Para Sobrepeso, use o campo “Sobrepeso (0-3)” logo abaixo."; return; }
+    const a=[...talOpcoes()].find(([n])=>nkey(n)===v); if(!a){ msg.textContent="Não achei esse nome. Escolha um da lista que aparece ao digitar."; return; }
+    if([...el.querySelectorAll(".tal-row")].some(r=>r.dataset.k===a[1])){ msg.textContent=`${a[0]} já está na ficha.`; return; }
+    const novo=talDaFicha({tal:{[a[1]]:true},talOrig:{[a[1]]:p0.id?"adquirido":"inicial"}})[0];
+    q("#ed-tals").insertAdjacentHTML("beforeend",talLinha(novo)); q("#ed-tsearch").value=""; msg.textContent=`${a[0]} adicionada.`; };
+  q("#ed-tadd").onclick=tadd; q("#ed-tsearch").addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); tadd(); } });
   const attrCheck=()=>{ const r=attrRules(Object.fromEntries(ATTRS.map(([k])=>[k,+q("#ed-a-"+k).value||0])));
     q("#ed-a-msg").innerHTML=`<p class="note">Soma dos atributos: <b class="${r.soma>ATTR_MAX_SUM?"badc":""}">${r.soma}</b> de ${ATTR_MAX_SUM}.</p>`+r.msgs.map(m=>`<div class="callout">${esc(m)}</div>`).join(""); };
   ATTRS.forEach(([k])=>q("#ed-a-"+k).addEventListener("input",attrCheck)); attrCheck();
@@ -601,11 +635,12 @@ function renderEditor(p0){
   const del=q("#ed-del"); if(del) del.onclick=()=>pedirApagar(p0,$("ed-delwrap"),()=>renderEditor(p0));
   q("#ed").onsubmit=async ev=>{ev.preventDefault(); const data=collect(); if(!data.nome){q("#ed-nome").focus();setStatus("Dê um nome ao ninja antes de salvar.",true);return;}
     data.atualizado=new Date().toISOString(); q("#ed-save").disabled=true;
-    { const known=new Set(ALL_TAL.map(([k])=>k)); Object.entries(p0.tal||{}).forEach(([k,v])=>{ if(v&&!known.has(k)) data.tal[k]=true; }); if(Array.isArray(p0.hbs)) data.hbs=p0.hbs; if(p0.build) data.build=p0.build; }
+    // O que não aparece neste formulário continua como estava
+    ["hbs","build","builds","bAtiva"].forEach(k=>{ if(p0[k]!=null) data[k]=p0[k]; });
     try{
       if(db&&!local){const ref=p0.id?db.collection("personagens").doc(p0.id):db.collection("personagens").doc(); await ref.set(data); selId=ref.id;}
       else {const id=(p0.id&&!String(p0.id).startsWith("exemplo"))?p0.id:("local-"+Date.now()); people=people.filter(x=>x.id!==id&&x.id!==p0.id).concat([{id,...data}]); selId=id; persistLocal();}
-      editing=false; setStatus("Ficha salva."); renderRoster(); renderDetail();
+      editing=false; buildAbre(selId); setStatus("Ficha salva."); renderRoster(); renderDetail();
     }catch(e){q("#ed-save").disabled=false; if(e&&e.code==="invalid_argument"){canWrite=false;setStatus("Você só tem acesso de leitura. Peça ao dono do hub para te colocar como Contribuidor.",true);} else setStatus("Não deu para salvar: "+(e.message||e.code),true);}
   };
 }
@@ -947,6 +982,7 @@ async function loadBuild(){
   }catch(e){ BD={t:[],h:[],erro:true}; }
   if(!$("view-build").hidden) renderBuild();
   if(!$("view-clas").hidden&&typeof renderClas==="function") renderClas(); if(!$("view-npc").hidden&&typeof renderNPC==="function") renderNPC();
+  if(!editing&&selId&&!$("view-personagens").hidden) renderDetail();
   if(typeof conflitosProntos==="function") conflitosProntos();
 }
 function jutsuHBs(){ JH.clear(); JDB.forEach(r=>JH.set(nkey(r[0]),String(r[7]||"").split("/").map(s=>s.trim()).filter(Boolean))); }
@@ -959,6 +995,8 @@ function ownHBs(p0){
   (p0.habilidades||[]).forEach(hb=>{const k=nkey(hb.nome); const m=(BD?.h||[]).find(h=>k.startsWith(nkey(h.n))); if(m) s.add(m.n);});
   return {list:[...s],derived:true};
 }
+// O planejador abre no mesmo ninja que foi escolhido (ou salvo) na aba Personagens
+function buildAbre(id){ if(BS.who===id) return; BS.who=id; BS.open=""; BS.sim=null; BS.simOn=false; BS.shareUrl=""; bRemember(); }
 function bPerson(){
   if(BS.who==="__zero") return {id:"__zero",nome:"Simulação do zero",attrs:{nin:2,tai:0,gen:0,int:1,for:0,vel:0,sta:1,sel:1},graduacao:"Genin",cla:"",...BS.zero};
   if(BS.who==="__link"&&BS.link) return BS.link;
@@ -967,7 +1005,7 @@ function bPerson(){
 function bctx(p0){
   const p=norm(p0), b=p0.build||{}, useSim=BS.who==="__zero"||BS.simOn, sim=BS.sim;
   const X={p0,attrs:useSim&&sim?sim.attrs:p.attrs, grad:useSim&&sim?sim.grad:(p0.graduacao||""), cla:useSim&&sim?sim.cla:(p0.cla||""), sec:useSim&&sim?sim.sec:p.sec, peric:p.peric};
-  X.ownT=new Set(); Object.keys(p.tal).forEach(k=>{ if(!p.tal[k]) return; const n=TALN[k]; const t=n?BTN.get(nkey(n)):BTS.get(k); if(t) X.ownT.add(t.s); });
+  X.ownT=new Set(); X.talL=talDaFicha(p); X.talL.forEach(x=>{ if(x.t) X.ownT.add(x.t.s); });
   const oh=ownHBs(p0); X.hbDerived=oh.derived; X.ownHList=oh.list;
   X.ownH=new Set(oh.list.map(n=>BHN.get(nkey(n))?.s||("?"+nkey(n))));
   X.ownJ=new Set((p0.tecnicas||[]).map(t=>nkey(t.nome)));
@@ -1118,7 +1156,8 @@ function renderBuild(){
   const X=bctx(p0);
   // pontos
   const pts=(set,adv)=>[...set].map(s=>BTS.get(s)).filter(t=>t&&!!t.v===adv).reduce((a,t)=>a+t.c,0);
-  const vT=pts(X.ownT,true), vP=pts(X.planT,true), dT=pts(X.ownT,false), dP=pts(X.planT,false);
+  const fT=(adv,o)=>talPontos(X.talL.filter(x=>x.vant===adv&&(!o||o.includes(x.orig)))); // talento inato do clã não gasta pontos
+  const vT=fT(true), vP=pts(X.planT,true), dT=fT(false), dP=pts(X.planT,false);
   const planned=[...[...X.planT].map(s=>["tal",s,BTS.get(s)?.n||s]),...[...X.planH].map(s=>["hb",s,BHS.get(s)?.n||s]),...[...X.planJ].map(k=>["j",JMAP.get(k)?.[0]||k,JMAP.get(k)?.[0]||k])];
   const opts=people.map(p=>`<option value="${esc(p.id)}"${p.id===BS.who?" selected":""}>${esc(p.nome||"Sem nome")}</option>`).join("")+`<option value="__zero"${BS.who==="__zero"?" selected":""}>Simulação do zero (não salva)</option>`+(BS.link?`<option value="__link"${BS.who==="__link"?" selected":""}>Build do link: ${esc(BS.link.nome||"Sem nome")} (não salva)</option>`:"");
   const sim=BS.sim, simOn=BS.who==="__zero"||BS.simOn;
@@ -1128,11 +1167,12 @@ function renderBuild(){
     ${BS.who==="__link"?`<div class="box stack tight" style="border:1px solid var(--accent);border-radius:8px;padding:10px 12px"><p><b>Você está vendo uma build que alguém compartilhou.</b> Pode mexer à vontade: nada aqui é salvo até você guardar.</p><div class="row"><button type="button" class="btn primary" id="b-keep">Guardar nas minhas fichas</button></div></div>`:""}
     <p class="note">Marque o que o ninja já tem e ponha no plano o que quer pegar. O hub confere os requisitos oficiais do fórum (lidos em ${esc(BD.data.split("-").reverse().join("/"))}) contando o que já está no plano, então dá para planejar em cadeia. Os requisitos das habilidades base vêm das quests do fórum; o que depende da staff (cenas, acesso a kinjutsu, “capacidade de usar”) aparece como “Conferir”.</p>
     <div class="stats">
-      <div class="stat"><div class="k">Vantagens</div><div class="v">${vT}${vP?`<small> +${vP}</small>`:""}<small> pts</small></div><div class="s">${vP?"na ficha + no plano":"na ficha"}</div></div>
+      <div class="stat"><div class="k">Vantagens</div><div class="v">${vT}${vP?`<small> +${vP}</small>`:""}<small> pts</small></div><div class="s">${fT(true,["inicial"])} iniciais · ${fT(true,["adquirido"])} depois${fT(true,[""])?` · ${fT(true,[""])} sem origem`:""}${vP?" + plano":""}</div></div>
       <div class="stat"><div class="k">Desvantagens</div><div class="v">${dT}${dP?`<small> +${dP}</small>`:""}<small> pts</small></div><div class="s">${dP?"na ficha + no plano":"na ficha"}</div></div>
       <div class="stat"><div class="k">Habilidades base</div><div class="v ${X.hbN>6?"badc":""}">${X.hbN}<small> de 6</small></div><div class="s">${X.ownH.size} na ficha${X.planH.size?` + ${X.planH.size} no plano`:""}</div></div>
       <div class="stat"><div class="k">Técnicas</div><div class="v">${X.ownJ.size}${X.planJ.size?`<small> +${X.planJ.size}</small>`:""}</div><div class="s">${X.planJ.size?"na ficha + no plano":"na ficha"}</div></div>
     </div>
+    ${talBloco(pn,BS.who==="__zero"?"Talentos marcados como “Já tenho”":`Talentos na ficha de ${p0.nome||"ninja"}`)}
     ${X.hbDerived&&BS.who!=="__zero"?`<p class="note">Habilidades base deduzidas das técnicas e habilidades da ficha: ${esc(X.ownHList.join(", ")||"nenhuma")}. Use “Já tenho” na aba Habilidades base para acertar.</p>`:""}
     ${(()=>{ const {L,i}=bList(p0); const can=canWrite||BS.who==="__zero"||BS.who==="__link";
       return `<div class="row b-builds"><label class="f" style="min-width:180px">Build aberta<select id="b-bsel">${L.map((x,k)=>`<option value="${k}"${k===i?" selected":""}>${esc(x.nome)} (${x.tal.length+x.hb.length+x.j.length})</option>`).join("")}</select></label>
@@ -1169,7 +1209,7 @@ function renderBuild(){
     body.push(chipsHtml(counts,rows.length));
     [1,2,3,4].forEach(k=>{ const g=vis.filter(r=>r.t.k===k).sort((a,b)=>a.t.n.localeCompare(b.t.n,"pt")); if(!g.length) return;
       body.push(`<h4 class="b-grp">${BCAT[k]} <span>(${g.length})</span></h4><div class="b-list">${g.map(({t,s})=>{ const open=BS.open==="tal:"+t.s;
-        const det=open?`${t.d?`<p>${esc(t.d)}</p>`:""}${t.e?`<div class="txt"><h3>Efeito</h3><p>${esc(t.e)}</p></div>`:""}${t.sp?`<p class="note"><b>Especial:</b> ${esc(t.sp)}</p>`:""}${t.rt?`<p><b>Requisito:</b> ${esc(t.rt)}</p>`:""}${s.inn?`<p class="note">Só pode ser escolhido na criação do personagem.</p>`:""}${s.e&&s.e[2]&&s.e[2].length?`<div><h3>Requisitos</h3>${reqTree(s.e[3]?[s.e]:s.e[2])}</div>`:s.st==="tem"||s.st==="plano"?"":`<p class="note">Sem requisitos.</p>`}${t.m>1?`<p class="note">Pode ser pego até ${t.m} vezes.</p>`:""}${t.q?`<p class="note"><b>Quest:</b> <a href="https://dattebayo.ninja/quests/${esc(t.q[0])}" target="_blank" rel="noopener">${esc(t.q[1])} ${esc(t.n)}</a> · Rank ${esc(t.q[2])} · ${t.q[3]} post${t.q[3]===1?"":"s"} · ${esc(t.q[4])}</p>`:(t.v?`<p class="note">Sem quest no catálogo para pegar depois da criação.</p>`:"")}${actBtns("tal",t.s,s.st)}`:"";
+        const det=open?`${t.d?`<p>${esc(t.d)}</p>`:""}${t.e?`<div class="txt"><h3>Efeito</h3><p>${esc(t.e)}</p></div>`:""}${t.sp?`<p class="note"><b>Especial:</b> ${esc(t.sp)}</p>`:""}${t.rt?`<p><b>Requisito:</b> ${esc(t.rt)}</p>`:""}${s.inn?`<p class="note">Só pode ser escolhido na criação do personagem.</p>`:""}${s.e&&s.e[2]&&s.e[2].length?`<div><h3>Requisitos</h3>${reqTree(s.e[3]?[s.e]:s.e[2])}</div>`:s.st==="tem"||s.st==="plano"?"":`<p class="note">Sem requisitos.</p>`}${t.m>1?`<p class="note">Pode ser pego até ${t.m} vezes.</p>`:""}${t.q?`<p class="note"><b>Quest:</b> <a href="https://dattebayo.ninja/quests/${esc(t.q[0])}" target="_blank" rel="noopener">${esc(t.q[1])} ${esc(t.n)}</a> · Rank ${esc(t.q[2])} · ${t.q[3]} post${t.q[3]===1?"":"s"} · ${esc(t.q[4])}</p>`:(t.v?`<p class="note">Sem quest no catálogo para pegar depois da criação.</p>`:"")}${s.st==="tem"&&(canWrite||BS.who==="__zero")?`<label class="f" style="max-width:220px">De onde veio<select data-orig="${esc(t.s)}">${talOrigOpcoes((X.talL.find(x=>x.t===t)||{}).orig)}</select></label>`:""}${actBtns("tal",t.s,s.st)}`:"";
         return rowHtml("tal",t.s,t.n,`<span class="b-pts">${t.c} pt${t.c===1?"":"s"}</span>`,s.st,open,det,s.conf); }).join("")}</div>`); });
     if(!vis.length) body.push(`<div class="empty">Nada nesse filtro.</div>`);
   } else if(BS.tab==="hb"){
@@ -1229,7 +1269,11 @@ function bAct(act,kind,id){
   if(act==="plan"){ b[kind]=rm(b[kind],id).concat([id]); return bSave(p0,{build:b}); }
   if(act==="unplan"){ b[kind]=rm(b[kind],id); return bSave(p0,{build:b}); }
   const own=act==="own";
-  if(kind==="tal"){ const t=BTS.get(id); const key=TALK.get(nkey(t.n))||t.s; const tal={...(p0.tal||{})}; if(own) tal[key]=true; else {delete tal[key]; delete tal[t.s];} b.tal=rm(b.tal,id); return bSave(p0,{tal,build:b}); }
+  if(kind==="tal"){ const t=BTS.get(id); const key=TALK.get(nkey(t.n))||t.s; const tal={...(p0.tal||{})}, talOrig={...(p0.talOrig||{})}; b.tal=rm(b.tal,id);
+    const peso=/^sobrepeso-(\d)0kg/.exec(t.s); // Sobrepeso é um número na ficha (0 a 3), não uma marca
+    if(peso){ delete tal[t.s]; if(!own) delete talOrig.sobrepeso; return bSave(p0,{tal,talOrig,sobrepeso:own?+peso[1]:0,build:b}); }
+    if(own){ tal[key]=true; talOrig[key]=talOrig[key]||(p0.id==="__zero"?"inicial":"adquirido"); } else [key,t.s].forEach(k=>{ delete tal[k]; delete talOrig[k]; });
+    return bSave(p0,{tal,talOrig,build:b}); }
   if(kind==="hb"){ const h=BHS.get(id); let list=X.ownHList.filter(n=>nkey(n)!==nkey(h.n)); if(own) list.push(h.n); b.hb=rm(b.hb,id); return bSave(p0,{hbs:list,hbCount:list.length,build:b}); }
   if(kind==="j"){ let tec=(p0.tecnicas||[]).filter(t=>nkey(t.nome)!==nkey(id)); if(own){const r=JMAP.get(nkey(id)); tec.push(r?fromDB(r):{nome:id,rank:"C",tipo:"Ninjutsu"});} b.j=rm(b.j,id); return bSave(p0,{tecnicas:tec,build:b}); }
 }
@@ -1253,6 +1297,7 @@ function bAct(act,kind,id){
   root.addEventListener("change",e=>{
     const t=e.target;
     if(t.id==="b-who"){ BS.who=t.value; BS.open=""; BS.sim=null; BS.shareUrl=""; bRemember(); renderBuild(); return; }
+    if(t.dataset.orig){ const p0=bPerson(), x=bctx(p0).talL.find(x=>x.t&&x.t.s===t.dataset.orig); if(!x) return; const talOrig={...(p0.talOrig||{})}; if(t.value) talOrig[x.k]=t.value; else delete talOrig[x.k]; bSave(p0,{talOrig}); return; }
     if(t.id==="b-simon"){ BS.simOn=t.checked; renderBuild(); return; }
     if(t.id==="b-hbf"){ BS.hbf=t.value; renderBuild(); return; }
     if(t.id==="b-bsel"){ bMulti("switch",t.value); return; }
@@ -1362,7 +1407,10 @@ $("bk-restore").onclick=()=>{ const t=$("bk-text").value.trim(); if(!t){ setStat
 /* ===== Ler ficha pelo favorito ou console ===== */
 const HUB_URL=location.origin+location.pathname;
 const FORUM_ORIGIN="https://dattebayo.ninja";
-const CONSOLE_SCRIPT=`(()=>{const H=${JSON.stringify(HUB_URL)},O=new URL(H).origin;if(!/(^|\\.)dattebayo\\.ninja$/.test(location.hostname)){alert("Abra a sua ficha no dattebayo.ninja e rode de novo.");return;}const t=document.body.innerText;if(t.replace(/\\s+/g,"").length<300){alert("A ficha ainda não carregou. Espere um pouco e tente de novo.");return;}const w=window.open(H+"#importar","hubshinobi");if(!w){alert("O navegador bloqueou a janela do Hub. Libere pop-ups do dattebayo.ninja e tente de novo.");return;}let n=0;const i=setInterval(()=>{try{w.postMessage({tipo:"hub-shinobi-ficha",texto:t,url:location.href},O);}catch(e){}if(++n>40)clearInterval(i);},500);addEventListener("message",e=>{if(e.origin===O&&e.data==="hub-shinobi:ok")clearInterval(i);});})();`;
+const CONSOLE_SCRIPT=`(()=>{const H=${JSON.stringify(HUB_URL)},O=new URL(H).origin;if(!/(^|\\.)dattebayo\\.ninja$/.test(location.hostname)){alert("Abra a sua ficha no dattebayo.ninja e rode de novo.");return;}const D=[...document.querySelectorAll("details")].filter(d=>!d.open);D.forEach(d=>d.open=true);const t=document.body.innerText;D.forEach(d=>d.open=false);if(t.replace(/\\s+/g,"").length<300){alert("A ficha ainda não carregou. Espere um pouco e tente de novo.");return;}const w=window.open(H+"#importar","hubshinobi");if(!w){alert("O navegador bloqueou a janela do Hub. Libere pop-ups do dattebayo.ninja e tente de novo.");return;}let n=0;const i=setInterval(()=>{try{w.postMessage({tipo:"hub-shinobi-ficha",v:2,texto:t,url:location.href},O);}catch(e){}if(++n>40)clearInterval(i);},500);addEventListener("message",e=>{if(e.origin===O&&e.data==="hub-shinobi:ok")clearInterval(i);});})();`;
+// O script abre as caixinhas fechadas da ficha antes de ler (texto escondido não é lido) e depois fecha de novo.
+// v é a versão do script: quem tem um favorito sem v:2 recebe o aviso para arrastar o botão de novo.
+let favoritoVelho=false;
 const BOOKMARKLET="javascript:"+encodeURIComponent(CONSOLE_SCRIPT);
 let forumQueue=null, lastForumText="";
 function importFromForum(text){
@@ -1379,7 +1427,7 @@ function flushForum(){ if(forumQueue){ const t=forumQueue; forumQueue=null; impo
 addEventListener("message",e=>{
   if(e.origin!==FORUM_ORIGIN||!e.data||e.data.tipo!=="hub-shinobi-ficha"||typeof e.data.texto!=="string") return;
   try{ e.source&&e.source.postMessage("hub-shinobi:ok",e.origin); }catch(_){}
-  const t=e.data.texto.slice(0,60000); if(t===lastForumText) return; lastForumText=t;
+  const t=e.data.texto.slice(0,60000); if(t===lastForumText) return; lastForumText=t; favoritoVelho=!(e.data.v>=2);
   if(local||db) importFromForum(t); else forumQueue=t;
 });
 
@@ -1396,7 +1444,7 @@ function useLocal(){ local=true; let saved=lsGet(); if(saved&&saved.some(velhoEx
   setStatus(saved&&saved.length?`${people.length} ninja(s) salvos neste navegador.`:saved?"Nenhuma ficha ainda. Crie a sua com + Novo ou importe do fórum.":"As fichas ficam salvas só neste navegador. Crie a sua com + Novo ou importe do fórum.");
   renderRoster(); renderDetail(); }
 async function boot(){
-  route(); renderRoster(); loadJDB(); loadBuild();
+  route(); renderRoster(); DADOS=Promise.allSettled([loadJDB(),loadBuild()]);
   (async()=>{ try{SAMPLE=await window.claude?.use?.("sample");}catch(e){SAMPLE=null;} try{MCP=await window.claude?.use?.("mcp");}catch(e){MCP=null;}
     const w=$("imp-link-w"), n=$("imp-link-note"); if(w) w.hidden=!MCP; if(n) n.hidden=!MCP; })();
   // Cada pessoa vê só as fichas guardadas no próprio navegador (localStorage).

@@ -285,11 +285,12 @@ function claAplicar(d) {
   claDesfazer(d);
   const c = claOficial(d.cla); if (!c) return;
   const auto = { s: c.s, tal: [], hbs: [], tec: [], sob: false };
-  d.tal = { ...(d.tal || {}) };
+  d.tal = { ...(d.tal || {}) }; d.talOrig = { ...(d.talOrig || {}) };
   c.tal.forEach(([nome]) => {
-    if (nkey(nome) === "sobrepeso") { if (!(d.sobrepeso > 0)) { d.sobrepeso = 1; auto.sob = true; } return; }
+    if (nkey(nome) === "sobrepeso") { if (!(d.sobrepeso > 0)) { d.sobrepeso = 1; auto.sob = true; } d.talOrig.sobrepeso = "inato"; return; }
     const k = TALK.get(nkey(nome)) || BTN.get(nkey(nome))?.s || nkey(nome).replace(/ /g, "-");
     if (!d.tal[k]) { d.tal[k] = true; auto.tal.push(k); }
+    d.talOrig[k] = "inato"; // vem do clã, não gasta pontos
   });
   const hbs = Array.isArray(d.hbs) ? d.hbs.slice() : [];
   c.hb.filter(h => h[2]).forEach(h => { const n = claNomeHB(c, h[0], h[1]); if (!hbs.some(x => nkey(x) === nkey(n))) { hbs.push(n); auto.hbs.push(n); } });
@@ -301,8 +302,9 @@ function claAplicar(d) {
 /* Tira o que o clã anterior tinha posto (só o que foi posto automaticamente) */
 function claDesfazer(d) {
   const a = d._claAuto; if (!a) return;
-  d.tal = { ...(d.tal || {}) }; a.tal.forEach(k => delete d.tal[k]);
-  if (a.sob) d.sobrepeso = 0;
+  d.tal = { ...(d.tal || {}) }; d.talOrig = { ...(d.talOrig || {}) };
+  a.tal.forEach(k => { delete d.tal[k]; delete d.talOrig[k]; });
+  if (a.sob) { d.sobrepeso = 0; delete d.talOrig.sobrepeso; }
   if (Array.isArray(d.hbs)) { d.hbs = d.hbs.filter(n => !a.hbs.some(x => nkey(x) === nkey(n))); if (+d.hbCount === d.hbs.length + a.hbs.length) d.hbCount = d.hbs.length || ""; }
   d.tecnicas = (d.tecnicas || []).filter(t => !a.tec.some(x => nkey(x) === nkey(t.nome)));
   delete d._claAuto;
