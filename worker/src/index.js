@@ -8,8 +8,12 @@
 import { GoogleGenAI } from "@google/genai";
 import { dividirRegras, escolherTrechos } from "./regras.js";
 
-// Modelo do Gemini (Google). O "Flash" entra no plano grátis do Google AI Studio.
-const MODELO = "gemini-3.8-flash";
+// Modelos do Gemini (Google) que entram no plano grátis, na ordem de tentativa.
+// O "Flash-Lite" vem primeiro porque o plano grátis dá muito mais perguntas por dia
+// para ele. Se um estiver lotado ou sem limite, a ponte tenta o próximo.
+// Confira os limites da sua chave em https://aistudio.google.com/rate-limit
+const MODELOS = ["gemini-3.5-flash-lite", "gemini-3.8-flash"];
+const ESPERA_IA = 45000; // milésimos de segundo que cada modelo tem para responder
 const LIMITE_REGRAS = 60000; // letras de regras mandadas por pergunta (só os trechos que importam)
 const MAX_PERGUNTA = 800; // letras
 const MAX_FICHA = 12000; // letras do resumo da ficha
@@ -190,24 +194,38 @@ export default {
       apiKey: env.GEMINI_API_KEY,
       ...(env.GEMINI_BASE_URL ? { httpOptions: { baseUrl: env.GEMINI_BASE_URL } } : {}),
     });
-    try {
-      const resposta = await ai.interactions.create({
-        model: MODELO,
-        system_instruction: instrucoes,
-        input: montarEntrada(ficha, historico, pergunta),
-        generation_config: { thinking_level: "low" }, // conversa simples: pensa pouco e responde rápido
-        store: false, // não guarda a conversa no Google depois de responder
-      });
-
-      const texto = String(resposta.output_text || "").trim();
-      if (!texto) return responder({ erro: "O assistente não mandou resposta. Tente escrever de outro jeito." }, 502, origem);
-      return responder({ resposta: texto, cortada: resposta.status === "incomplete" }, 200, origem);
-    } catch (e) {
-      const status = e?.status ?? e?.statusCode;
-      if (status === 429) return responder({ erro: "O assistente atingiu o limite grátis por agora. Tente daqui a pouco." }, 429, origem);
-      if (status === 400 || status === 401 || status === 403) return responder({ erro: "A IA recusou o pedido. Confira se a chave do Gemini está certa na ponte." }, 500, origem);
-      if (status) return responder({ erro: `A IA deu erro (${status}). Tente de novo.` }, 502, origem);
-      return responder({ erro: "Não consegui falar com a IA agora." }, 502, origem);
+    const entrada = montarEntrada(ficha, historico, pergunta);
+    let erro = null; // guarda o primeiro erro, que é o do modelo principal
+    for (const modelo of MODELOS) {
+      try {
+        const resposta = await ai.interactions.create({
+          model: modelo,
+          system_instruction: instrucoes,
+          input: entrada,
+          generation_config: { thinking_level: "low" }, // conversa simples: pensa pouco e responde rápido
+          store: false, // não guarda a conversa no Google depois de responder
+        }, {
+          // Sem isto, o pacote do Google repete o pedido até 5 vezes quando dá erro
+          // e gasta o limite grátis bem mais depressa.
+          maxRetries: 0,
+          timeout: ESPERA_IA,
+        });
+        const texto = String(resposta.output_text || "").trim();
+        if (texto) return responder({ resposta: texto, cortada: resposta.status === "incomplete" }, 200, origem);
+        erro ||= { vazia: true };
+      } catch (e) {
+        erro ||= e;
+        const status = e?.status ?? e?.statusCode;
+        if (status === 401 || status === 403) break; // chave errada: outro modelo não resolve
+      }
     }
+
+    if (erro?.vazia) return responder({ erro: "O assistente não mandou resposta. Tente escrever de outro jeito." }, 502, origem);
+    const status = erro?.status ?? erro?.statusCode;
+    if (status === 429) return responder({ erro: "O assistente atingiu o limite grátis por agora. Tente daqui a pouco." }, 429, origem);
+    if (status === 400 || status === 401 || status === 403) return responder({ erro: "A IA recusou o pedido. Confira se a chave do Gemini está certa na ponte." }, 500, origem);
+    if (status === 503) return responder({ erro: "A IA está lotada agora. Tente de novo daqui a pouco." }, 502, origem);
+    if (status) return responder({ erro: `A IA deu erro (${status}). Tente de novo.` }, 502, origem);
+    return responder({ erro: "Não consegui falar com a IA agora." }, 502, origem);
   },
 };

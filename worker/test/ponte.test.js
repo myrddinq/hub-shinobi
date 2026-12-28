@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import ponte from "../src/index.js";
 
 const catalogo = readFileSync(new URL("../../build.json", import.meta.url), "utf8");
-let servidor, base, ultimoPedido, respostaFalsa, regras = "", erroFalso = 0;
+let servidor, base, ultimoPedido, respostaFalsa, regras = "", erroFalso = 0, pedidosIA = [], soPrimeiroErra = false;
 
 before(async () => {
   servidor = http.createServer((req, res) => {
@@ -19,7 +19,8 @@ before(async () => {
         if (!regras) { res.statusCode = 404; return res.end("não achei"); }
         return res.end(regras);
       }
-      if (erroFalso) { res.statusCode = erroFalso; res.setHeader("Content-Type", "application/json"); return res.end(JSON.stringify({ error: { code: erroFalso, message: "x" } })); }
+      pedidosIA.push(JSON.parse(dados).model);
+      if (erroFalso && (!soPrimeiroErra || pedidosIA.length === 1)) { res.statusCode = erroFalso; res.setHeader("Content-Type", "application/json"); return res.end(JSON.stringify({ error: { code: erroFalso, message: "x" } })); }
       ultimoPedido = { url: req.url, headers: req.headers, body: JSON.parse(dados) };
       res.setHeader("Content-Type", "application/json");
       res.end(JSON.stringify(respostaFalsa));
@@ -68,7 +69,7 @@ test("manda ficha, pergunta e catálogo para a IA e devolve a resposta", async (
   assert.deepEqual(await r.json(), { resposta: "Tire Fūton e pegue Mokuton.", cortada: false });
   const b = ultimoPedido.body;
   assert.match(ultimoPedido.url, /interactions/);
-  assert.equal(b.model, "gemini-3.8-flash");
+  assert.equal(b.model, "gemini-3.5-flash-lite");
   assert.equal(b.store, false);
   assert.match(b.system_instruction, /Mokuton/); // catálogo
   assert.match(b.system_instruction, /ainda não foi colocado/); // sem regras ainda
@@ -133,4 +134,29 @@ test("busca as regras das habilidades candidatas à sinergia", async () => {
   await mod.default.fetch(pedir({ pergunta: "monte uma sinergia", ninja: { candidatas_habilidades_base: [{ nome: "Chidori" }] } }), env());
   assert.match(ultimoPedido.body.system_instruction, /Regra 77/);
   regras = "";
+});
+
+test("modelo lotado: tenta o próximo, uma vez só", async () => {
+  erroFalso = 503; soPrimeiroErra = true; pedidosIA = [];
+  respostaFalsa = ok("Oi do segundo modelo");
+  const r = await ponte.fetch(pedir({ pergunta: "algo" }), env());
+  erroFalso = 0; soPrimeiroErra = false;
+  assert.equal((await r.json()).resposta, "Oi do segundo modelo");
+  assert.deepEqual(pedidosIA, ["gemini-3.5-flash-lite", "gemini-3.8-flash"]);
+});
+
+test("todos lotados: um pedido por modelo, sem repetir", async () => {
+  erroFalso = 503; pedidosIA = [];
+  const r = await ponte.fetch(pedir({ pergunta: "algo" }), env());
+  erroFalso = 0;
+  assert.equal(pedidosIA.length, 2);
+  assert.match((await r.json()).erro, /lotada/);
+});
+
+test("chave errada: não tenta outro modelo", async () => {
+  erroFalso = 403; pedidosIA = [];
+  const r = await ponte.fetch(pedir({ pergunta: "algo" }), env());
+  erroFalso = 0;
+  assert.equal(r.status, 500);
+  assert.equal(pedidosIA.length, 1);
 });
