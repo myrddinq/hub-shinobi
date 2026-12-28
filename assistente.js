@@ -113,13 +113,20 @@ const IA_URL = "https://hub-shinobi-ia.hub-shinobi-rafs.workers.dev";
 
   function hbDaTecnica(nome) { return (JH.get(nkey(nome)) || [])[0] || ""; }
 
-  function resumoNinja() {
+  function resumoNinja(comSinergia) {
     const p0 = ninjaAberto(); if (!p0) return null;
     // Fora do planejador, a simulação do planejador não vale: usa a ficha como ela é.
     const guardado = { who: BS.who, simOn: BS.simOn };
     if (abaAtual() !== "build") { BS.who = p0.id; BS.simOn = false; }
-    let X;
-    try { X = bctx(p0); } finally { BS.who = guardado.who; BS.simOn = guardado.simOn; }
+    let X, combina;
+    try {
+      X = bctx(p0);
+      // Só na hora de perguntar: manda também o que o hub já achou que combina (sinergias.js)
+      if (comSinergia && typeof sinergiasDe === "function") {
+        const s = sinergiasDe(X), curto = (L) => L.slice(0, 5).map((c) => ({ nome: c.n, porque: c.mot[0], falta: c.falta }));
+        combina = { habilidades_base: curto(s.hb), vantagens: curto(s.tal) };
+      }
+    } finally { BS.who = guardado.who; BS.simOn = guardado.simOn; }
     const nomeHB = (s) => BHS.get(s)?.n || String(s).replace(/^\?/, "");
     const nomeT = (s) => BTS.get(s)?.n || s;
     const tecnicas = (p0.tecnicas || []).map((t) => t.nome).filter(Boolean);
@@ -139,6 +146,7 @@ const IA_URL = "https://hub-shinobi-ia.hub-shinobi-rafs.workers.dev";
       vantagens_e_desvantagens_no_plano: [...X.planT].map(nomeT),
       tecnicas_na_ficha: tecnicas.slice(0, 60),
       tecnicas_no_plano: planJ.slice(0, 30),
+      ...(combina ? { combina_segundo_o_hub: combina } : {}),
       usando_simulacao: abaAtual() === "build" && (BS.who === "__zero" || !!BS.simOn),
     };
   }
@@ -173,7 +181,8 @@ const IA_URL = "https://hub-shinobi-ia.hub-shinobi-rafs.workers.dev";
 
   function atualizarSugestoes(r) {
     const sug = r
-      ? [["Faltou vaga: o que tirar?", "Faltou vaga de habilidade base. Qual eu devo tirar ou deixar de pegar, e o que eu perco com isso?"],
+      ? [["O que combina comigo?", "Quais habilidades base e vantagens combinam com o meu ninja, pelo clã, elementos e atributos dele? Monte uma sinergia."],
+         ["Faltou vaga: o que tirar?", "Faltou vaga de habilidade base. Qual eu devo tirar ou deixar de pegar, e o que eu perco com isso?"],
          ["Próximo passo da build", "Olhando a ficha e o plano, qual seria um bom próximo passo para a build?"],
          ["Conferir requisitos", "O plano atual tem algum requisito que eu não cumpro? Em que ordem devo pegar as coisas?"]]
       : [["Como funcionam as habilidades base?", "Como funcionam as habilidades base e o limite de 6?"],
@@ -244,7 +253,7 @@ const IA_URL = "https://hub-shinobi-ia.hub-shinobi-rafs.workers.dev";
         const r = await fetch(url, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ pergunta, historico, ninja: usarFicha() ? resumoNinja() : null }),
+          body: JSON.stringify({ pergunta, historico, ninja: usarFicha() ? resumoNinja(true) : null }),
         });
         const d = await r.json().catch(() => ({}));
         resposta = d.resposta

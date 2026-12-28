@@ -16,6 +16,7 @@ Calculadora e fichas para o **Dattebayo! RPG** (fórum de Naruto em dattebayo.ni
 - **Calculadora de golpe contra NPC:** escolha “NPC / inimigo” em quem ataca ou em quem defende e digite a técnica e o dano dela. Não precisa criar ficha para o NPC.
 - **O que não combina (!):** no planejador e na ficha, um **!** marca o que briga com a build e explica o motivo com o trecho da regra. A lista completa fica em **Tabelas → O que não combina**.
 - **Tira-dúvidas (IA):** botão no canto de baixo da tela, em todas as abas. Abre um chat que responde dúvidas sobre as regras do fórum e sobre a build do ninja aberto, lembra da conversa e avisa quando o ninja passa de 6 habilidades base. Para ligar a IA, siga o [passo a passo](worker/LEIA-ME.md).
+- **O que combina com o seu ninja:** no **Planejador de build**, o hub sugere habilidades base e vantagens que combinam com o clã, os atributos, os elementos e as técnicas da ficha, dizendo o porquê e o que falta. O botão **Montar sinergia com a IA** escolhe entre elas um conjunto que funcione junto.
 - Os dados das regras (`build.json`, `jutsus.json`) foram lidos de dattebayo.ninja em 05/12/2026. Para atualizar, veja **Atualizar os dados do fórum** abaixo.
 
 ## Como o código está organizado
@@ -28,6 +29,7 @@ Calculadora e fichas para o **Dattebayo! RPG** (fórum de Naruto em dattebayo.ni
 - `conflitos.js`: lê essa lista e mostra o **!**.
 - `worker/`: a ponte com a IA (Gemini), que roda no Cloudflare (veja [worker/LEIA-ME.md](worker/LEIA-ME.md)).
 - `regras/`: as regras do fórum que o assistente usa (veja [regras/LEIA-ME.md](regras/LEIA-ME.md)).
+- `sinergias.js`: as sugestões do que combina com o ninja (os pontos são dados sem IA; a IA só escolhe entre as sugestões).
 - `build.json` e `jutsus.json`: os dados das regras.
 - `ferramentas/`: o script que atualiza esses dados lendo o fórum.
 
