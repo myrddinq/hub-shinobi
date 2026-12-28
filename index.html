@@ -65,21 +65,34 @@
         <h2>Quem ataca</h2>
         <div class="form-grid">
           <label class="f">Atacante<select id="c-atk"></select></label>
-          <label class="f">Ataque<select id="c-move"></select></label>
+          <label class="f" id="c-move-w">Ataque<select id="c-move"></select></label>
           <label class="f" id="c-weap-w">Arma<select id="c-weap"></select></label>
+        </div>
+        <div class="stack tight" id="c-ini" hidden>
+          <div class="form-grid">
+            <label class="f" style="grid-column:1/-1">Técnica do inimigo<input id="c-i-nome" list="jdb-list" placeholder="Digite o nome (se for do fórum, o resto se preenche)"></label>
+            <label class="f">Tipo<select id="c-i-tipo"></select></label>
+            <label class="f">Rank<select id="c-i-rank"></select></label>
+            <label class="f">Elemento<select id="c-i-elem"></select></label>
+            <label class="f"><span id="c-i-attr-n">Ninjutsu do inimigo</span><input id="c-i-attr" type="number" min="0" value="3"></label>
+            <label class="f">Dano da técnica<input id="c-i-dano" type="number" min="0"></label>
+            <label class="f">Efeito extra<select id="c-i-ef"><option value="">Nenhum</option><option value="sangra">Corta (sangramento)</option><option value="P">Explosão pequena</option><option value="M">Explosão média</option><option value="G">Explosão grande</option></select></label>
+          </div>
+          <p class="note">Em “Dano da técnica”, ponha o número que o narrador citou. Se deixar vazio, o hub usa o valor da tabela do rank mais o bônus do atributo.</p>
         </div>
         <div class="check-grid" id="c-atkopts"></div>
         <h2>Quem defende</h2>
         <div class="form-grid">
           <label class="f">Defensor<select id="c-def"></select></label>
-          <label class="f" id="c-deftype-w">Defesa<select id="c-deftype">
-            <option value="esquiva">Esquiva (Velocidade)</option>
-            <option value="bloqueio">Bloqueio físico (Força)</option>
-            <option value="jutsu">Técnica defensiva (Nin/Tai + rank)</option>
-          </select></label>
+          <label class="f" id="c-deftype-w">Defesa<select id="c-deftype"></select></label>
+          <label class="f" id="c-defnome-w">Técnica do NPC<input id="c-defnome" list="jdb-list" placeholder="Nome (opcional)"></label>
+          <label class="f" id="c-deftec-w">Técnica usada<select id="c-deftec"></select></label>
           <label class="f" id="c-defrank-w">Rank da defesa<select id="c-defrank"></select></label>
           <label class="f" id="c-defattr-w">Atributo da defesa<select id="c-defattr"><option value="nin">Ninjutsu</option><option value="tai">Taijutsu</option></select></label>
-          <label class="f" id="c-dhp-w">HP atual do defensor<input id="c-dhp" type="number"></label>
+          <label class="f" id="c-defforca-w">Dano/força da técnica<input id="c-defforca" type="number" min="0"></label>
+          <label class="f" id="c-nattr-w"><span id="c-nattr-n">Atributo do NPC</span><input id="c-nattr" type="number" min="0" placeholder="não sei"></label>
+          <label class="f" id="c-nfor-w">Força do NPC<input id="c-nfor" type="number" min="0" placeholder="não sei"></label>
+          <label class="f" id="c-dhp-w">HP atual do defensor<input id="c-dhp" type="number" placeholder="não sei"></label>
         </div>
         <div class="check-grid" id="c-defopts"></div>
         <div id="c-dice-w" class="stack tight"><h2>Dados (2d10)</h2>
@@ -125,7 +138,7 @@
 </div>
 
 <datalist id="jdb-list"></datalist>
-<script src="app.js?v=20261211d"></script>
+<script src="app.js?v=20261228a"></script>
 <script src="assistente.js?v=20261211a"></script>
 <script src="clas.js?v=20261211b"></script>
 <script src="npc.js?v=20261211a"></script>
