@@ -58,7 +58,8 @@ function norm(p){
   q.sec={...(p.sec||{})}; if(p.katon&&!q.sec.katon) q.sec.katon=+p.katon;
   q.tecnicas=p.tecnicas||[]; q.habilidades=p.habilidades||[]; q.armas=p.armas||[];
   q.sobrepeso=num(p.sobrepeso); q.bracos=num(p.bracos); q.pernas=num(p.pernas);
-  q.hbCount=num(p.hbCount)||""; q.peric=p.peric===""||p.peric==null?10:+p.peric;
+  q.hbCount=num(p.hbCount)||""; if(Array.isArray(p.hbs)&&q.hbCount===p.hbs.length) q.hbCount=hbVagas(p.hbs.map(nkey),p.evo)||""; // evolução não gasta vaga nova (evolucoes.js)
+  q.peric=p.peric===""||p.peric==null?10:+p.peric;
   return q;
 }
 
@@ -233,7 +234,7 @@ function heuristic(text){
   const lh=lerHabilidades(text,BD?BD.h.map(h=>h.n):[],n=>JMAP.has(nkey(n)));
   let found;
   if(lh){
-    if(lh.hbs.length){ o.hbCount=lh.hbs.length; o.hbs=lh.hbs; }
+    if(lh.hbs.length){ o.hbCount=hbVagas(lh.hbs.map(nkey)); o.hbs=lh.hbs; }
     if(lh.tomoe) o.habilidades=[{nome:`Sharingan (${lh.tomoe} tomoe)`,ativ:20,turno:20,percep:lh.tomoe>1?5:4,apt:lh.tomoe>2?1:0}];
     const linhas=new Set(lh.linhas.map(nkey)); found=JDB.filter(r=>linhas.has(nkey(r[0])));
     if(JDB.length) o.avisos.push(...lh.desconhecidas);
@@ -256,7 +257,8 @@ function sanitize(o){
   const fixRank=r=>{r=String(r||"").trim().toUpperCase().replace(/^RANK\s*/,"").replace("-","—"); if(r==="—") r="—C"; return R.ranks.includes(r)?r:"C";};
   if(Array.isArray(o.tecnicas)) out.tecnicas=o.tecnicas.filter(t=>t&&t.nome).slice(0,40).map(t=>({nome:String(t.nome).slice(0,80),rank:fixRank(t.rank),tipo:TIPOS.includes(t.tipo)?t.tipo:"Ninjutsu",classe:CLASSES.includes(t.classe)?t.classe:"Ofensivo",elem:ELEM.includes(t.elem)?t.elem:"—",alcance:String(t.alcance||"").slice(0,40)}));
   if(Array.isArray(o.habilidades)) out.habilidades=o.habilidades.filter(h=>h&&h.nome).slice(0,12).map(h=>({nome:String(h.nome).slice(0,60),ativ:Math.max(0,+h.ativ||0),turno:Math.max(0,+h.turno||0),percep:Math.max(0,+h.percep||0),apt:Math.max(0,+h.apt||0)}));
-  if(Array.isArray(o.hbs)) out.hbs=o.hbs.filter(x=>typeof x==="string"&&x.trim()).slice(0,8).map(x=>x.trim().slice(0,60));
+  if(Array.isArray(o.hbs)) out.hbs=o.hbs.filter(x=>typeof x==="string"&&x.trim()).slice(0,12).map(x=>x.trim().slice(0,60));
+  if(Array.isArray(o.evo)) out.evo=o.evo.filter(x=>typeof x==="string").slice(0,10).map(x=>x.slice(0,60));
   if(Array.isArray(o.armas)) out.armas=o.armas.filter(w=>w&&w.nome).slice(0,20).map(w=>({nome:String(w.nome).slice(0,40),dano:Math.max(0,+w.dano||0),tipo:["cortante","contundente","explosivo"].includes(w.tipo)?w.tipo:"cortante"}));
   return out;
 }
@@ -655,7 +657,7 @@ function renderEditor(p0){
   q("#ed").onsubmit=async ev=>{ev.preventDefault(); const data=collect(); if(!data.nome){q("#ed-nome").focus();setStatus("Dê um nome ao ninja antes de salvar.",true);return;}
     data.atualizado=new Date().toISOString(); q("#ed-save").disabled=true;
     // O que não aparece neste formulário continua como estava
-    ["hbs","build","builds","bAtiva"].forEach(k=>{ if(p0[k]!=null) data[k]=p0[k]; });
+    ["hbs","evo","build","builds","bAtiva"].forEach(k=>{ if(p0[k]!=null) data[k]=p0[k]; });
     try{
       if(db&&!local){const ref=p0.id?db.collection("personagens").doc(p0.id):db.collection("personagens").doc(); await ref.set(data); selId=ref.id;}
       else if(!guardarFicha({...data,id:p0.id})){ q("#ed-save").disabled=false; return; }
@@ -1030,10 +1032,10 @@ function bctx(p0){
   X.ownJ=new Set((p0.tecnicas||[]).map(t=>nkey(t.nome)));
   X.planT=new Set((b.tal||[]).filter(s=>!X.ownT.has(s))); X.planH=new Set((b.hb||[]).filter(s=>!X.ownH.has(s))); X.planJ=new Set((b.j||[]).map(nkey).filter(k=>!X.ownJ.has(k)));
   X.hasT=n=>{const t=BTN.get(nkey(n)); return !!t&&(X.ownT.has(t.s)||X.planT.has(t.s));};
-  X.hasH=n=>{const h=BHN.get(nkey(n)); const s=h?h.s:"?"+nkey(n); return X.ownH.has(s)||X.planH.has(s);};
+  X.hasH=n=>{const h=BHN.get(nkey(n)); const s=h?h.s:"?"+nkey(n); return X.ownH.has(s)||X.planH.has(s)||evoMantem(n,X);};
   X.hasJ=n=>X.ownJ.has(nkey(n))||X.planJ.has(nkey(n));
   X.tecs=[...(p0.tecnicas||[]).map(t=>({rank:t.rank,tipo:t.tipo})),...[...X.planJ].map(k=>{const r=JMAP.get(k); return r?{rank:r[1],tipo:r[2]}:null;}).filter(Boolean)];
-  X.hbN=X.ownH.size+X.planH.size;
+  X.evo=p0.evo; evoNoCtx(X); // X.hbN = vagas de habilidade base ocupadas
   return X;
 }
 
@@ -1085,7 +1087,7 @@ function hbEval(h,X){
   const q=h.qs&&h.qs[0]; let qe=null;
   if(q){ qe=evalReq(q.r,X); it.push([qe[0],`quest ${q.n} (Rank ${q.rk}, ${q.p} posts, ${q.f})`,qe[2],false]); }
   else if(!(h.r&&(h.r.length||h.r.o))&&!h.cr) it.push([2,"sem requisito oficial listado (conferir)"]);
-  if(X.hbN>=6) it.push([0,"já tem 6 habilidades base (o limite)"]);
+  if(X.hbCheio(h.s)) it.push([0,"já tem 6 habilidades base (o limite)"]);
   return [and(it),it];
 }
 function hbSt(h,X){ if(X.ownH.has(h.s)) return {st:"tem"}; if(X.planH.has(h.s)) return {st:"plano"}; const [s,it]=hbEval(h,X); return {st:ST_OF(s),it,miss:missOf(it)}; }
@@ -1188,9 +1190,10 @@ function renderBuild(){
     <div class="stats">
       <div class="stat"><div class="k">Vantagens</div><div class="v">${vT}${vP?`<small> +${vP}</small>`:""}<small> pts</small></div><div class="s">${fT(true,["inicial"])} iniciais · ${fT(true,["adquirido"])} depois${fT(true,[""])?` · ${fT(true,[""])} sem origem`:""}${vP?" + plano":""}</div></div>
       <div class="stat"><div class="k">Desvantagens</div><div class="v">${dT}${dP?`<small> +${dP}</small>`:""}<small> pts</small></div><div class="s">${dP?"na ficha + no plano":"na ficha"}</div></div>
-      <div class="stat"><div class="k">Habilidades base</div><div class="v ${X.hbN>6?"badc":""}">${X.hbN}<small> de 6</small></div><div class="s">${X.ownH.size} na ficha${X.planH.size?` + ${X.planH.size} no plano`:""}</div></div>
+      <div class="stat"><div class="k">Habilidades base</div><div class="v ${X.hbN>6?"badc":""}">${X.hbN}<small> de 6</small></div><div class="s">${X.ownH.size} na ficha${X.planH.size?` + ${X.planH.size} no plano`:""}${X.trocas.size?` · ${X.trocas.size} ${X.trocas.size>1?"viraram":"virou"} evolução`:""}${X.extras.length?` · ${X.extras.length} extra${X.extras.length>1?"s":""}`:""}</div></div>
       <div class="stat"><div class="k">Técnicas</div><div class="v">${X.ownJ.size}${X.planJ.size?`<small> +${X.planJ.size}</small>`:""}</div><div class="s">${X.planJ.size?"na ficha + no plano":"na ficha"}</div></div>
     </div>
+    ${evoResumo(X,canWrite||BS.who==="__zero"||BS.who==="__link")}
     ${talBloco(pn,BS.who==="__zero"?"Talentos marcados como “Já tenho”":`Talentos na ficha de ${p0.nome||"ninja"}`)}
     ${X.hbDerived&&BS.who!=="__zero"?`<p class="note">Habilidades base deduzidas das técnicas e habilidades da ficha: ${esc(X.ownHList.join(", ")||"nenhuma")}. Use “Já tenho” na aba Habilidades base para acertar.</p>`:""}
     ${(()=>{ const {L,i}=bList(p0); const can=canWrite||BS.who==="__zero"||BS.who==="__link";
@@ -1238,14 +1241,14 @@ function renderBuild(){
     const vis=rows.filter(r=>fmatch(BS.f,r.s));
     body.push(`<div class="row">${qfSelect()}</div>`);
     body.push(chipsHtml(counts,rows.length));
-    body.push(`<p class="note">As vagas são as do site em ${esc(BD.data.split("-").reverse().join("/"))} e mudam com o tempo. Limite: 6 habilidades base por ninja (técnicas extras não contam).</p>`);
+    body.push(`<p class="note">As vagas são as do site em ${esc(BD.data.split("-").reverse().join("/"))} e mudam com o tempo. Limite: 6 habilidades base por ninja (as kekkei genkais elementais, como Bakuton e Hyōton, e o Fushi Tensei são extras e não contam). A que evolui de outra, como o Mangekyō, fica no lugar dela e não gasta vaga nova.</p>`);
     [...new Set(BD.h.map(h=>h.k))].forEach(k=>{ const g=vis.filter(r=>r.h.k===k); if(!g.length) return;
       body.push(`<h4 class="b-grp">${esc(k)} <span>(${g.length})</span></h4><div class="b-list">${g.map(({h,s})=>{ const open=BS.open==="hb:"+h.s;
         const nj=JDB.filter(r=>(JH.get(nkey(r[0]))||[]).includes(h.n)).length;
         const own=evalReq(h.r,X);
-        const det=open?`${h.rq?`<p><b>Na página da habilidade:</b> ${esc(h.rq)}</p>`:""}${own[2]&&own[2].length?`<div><h3>Para ter acesso</h3>${reqTree(own[3]?[own]:own[2])}</div>`:""}${h.qs.length?`<div class="stack tight"><h3>${h.qs.length>1?"Quests":"Quest"}</h3>${h.qs.map(q=>questCard(q,X)).join("")}</div>`:`<p class="note">Não tem quest no catálogo: vem da criação, do clã, de outras habilidades base ou de evento.</p>`}${X.hbN>=6&&s.st!=="tem"&&s.st!=="plano"?`<p class="note badc">Já tem 6 habilidades base (o limite).</p>`:""}<p class="note">${nj} técnica(s) nesta habilidade base. ${h.cr?"Pode ser escolhida na criação.":"Não pode ser escolhida na criação."}</p>
+        const det=open?`${h.rq?`<p><b>Na página da habilidade:</b> ${esc(h.rq)}</p>`:""}${own[2]&&own[2].length?`<div><h3>Para ter acesso</h3>${reqTree(own[3]?[own]:own[2])}</div>`:""}${h.qs.length?`<div class="stack tight"><h3>${h.qs.length>1?"Quests":"Quest"}</h3>${h.qs.map(q=>questCard(q,X)).join("")}</div>`:`<p class="note">Não tem quest no catálogo: vem da criação, do clã, de outras habilidades base ou de evento.</p>`}${evoDetalhe(h,X,canWrite||BS.who==="__zero"||BS.who==="__link")}${X.hbCheio(h.s)&&s.st!=="tem"&&s.st!=="plano"?`<p class="note badc">Já tem 6 habilidades base (o limite).</p>`:""}<p class="note">${nj} técnica(s) nesta habilidade base. ${h.cr?"Pode ser escolhida na criação.":"Não pode ser escolhida na criação."}</p>
           <div class="row">${actBtns("hb",h.s,s.st)}<button class="btn" data-seej="${esc(h.n)}">Ver técnicas</button></div><a class="note" href="https://dattebayo.ninja/habilidades-base/${esc(h.s)}" target="_blank" rel="noopener">Abrir no fórum</a>`:"";
-        const right=`${h.v?`<span class="b-pts">${esc(h.v.replace("vaga(s)","vagas").replace("1 vagas","1 vaga"))}</span>`:""}${h.cr?`<span class="b-pts">na criação</span>`:""}`;
+        const right=`${evoEtiqueta(h,X)}${h.v?`<span class="b-pts">${esc(h.v.replace("vaga(s)","vagas").replace("1 vagas","1 vaga"))}</span>`:""}${h.cr?`<span class="b-pts">na criação</span>`:""}`;
         return rowHtml("hb",h.s,h.n,right,s.st,open,det,s.conf); }).join("")}</div>`); });
     if(!vis.length) body.push(`<div class="empty">Nada nesse filtro.</div>`);
   } else {
@@ -1293,7 +1296,7 @@ function bAct(act,kind,id){
     if(peso){ delete tal[t.s]; if(!own) delete talOrig.sobrepeso; return bSave(p0,{tal,talOrig,sobrepeso:own?+peso[1]:0,build:b}); }
     if(own){ tal[key]=true; talOrig[key]=talOrig[key]||(p0.id==="__zero"?"inicial":"adquirido"); } else [key,t.s].forEach(k=>{ delete tal[k]; delete talOrig[k]; });
     return bSave(p0,{tal,talOrig,build:b}); }
-  if(kind==="hb"){ const h=BHS.get(id); let list=X.ownHList.filter(n=>nkey(n)!==nkey(h.n)); if(own) list.push(h.n); b.hb=rm(b.hb,id); return bSave(p0,{hbs:list,hbCount:list.length,build:b}); }
+  if(kind==="hb"){ const h=BHS.get(id); let list=X.ownHList.filter(n=>nkey(n)!==nkey(h.n)); if(own) list.push(h.n); b.hb=rm(b.hb,id); return bSave(p0,{hbs:list,hbCount:hbVagas(list.map(nkey),p0.evo),build:b}); }
   if(kind==="j"){ let tec=(p0.tecnicas||[]).filter(t=>nkey(t.nome)!==nkey(id)); if(own){const r=JMAP.get(nkey(id)); tec.push(r?fromDB(r):{nome:id,rank:"C",tipo:"Ninjutsu"});} b.j=rm(b.j,id); return bSave(p0,{tecnicas:tec,build:b}); }
 }
 (function(){
@@ -1317,6 +1320,8 @@ function bAct(act,kind,id){
     const t=e.target;
     if(t.id==="b-who"){ BS.who=t.value; BS.open=""; BS.sim=null; BS.shareUrl=""; bRemember(); renderBuild(); return; }
     if(t.dataset.orig){ const p0=bPerson(), x=bctx(p0).talL.find(x=>x.t&&x.t.s===t.dataset.orig); if(!x) return; const talOrig={...(p0.talOrig||{})}; if(t.value) talOrig[x.k]=t.value; else delete talOrig[x.k]; bSave(p0,{talOrig}); return; }
+    if(t.dataset.evo){ const p0=bPerson(); if(!p0) return; const evo=(p0.evo||[]).filter(k=>k!==t.dataset.evo); if(t.checked) evo.push(t.dataset.evo);
+      bSave(p0,{evo,...(Array.isArray(p0.hbs)?{hbCount:hbVagas(p0.hbs.map(nkey),evo)}:{})}); return; }
     if(t.id==="b-simon"){ BS.simOn=t.checked; renderBuild(); return; }
     if(t.id==="b-hbf"){ BS.hbf=t.value; renderBuild(); return; }
     if(t.id==="b-bsel"){ bMulti("switch",t.value); return; }
@@ -1377,7 +1382,7 @@ async function openSharedLink(){
   try{
     const d=await unpackCode(code); if(!d||!d.f) throw new Error("vazio");
     const f=sanitize(d.f); f.build=cleanBuild(d.f.build);
-    if(Array.isArray(d.f.hbs)) f.hbs=d.f.hbs.filter(x=>typeof x==="string").slice(0,8).map(x=>x.slice(0,60));
+    if(Array.isArray(d.f.hbs)) f.hbs=d.f.hbs.filter(x=>typeof x==="string").slice(0,12).map(x=>x.slice(0,60));
     BS.link={...blank(),...f,id:"__link"}; BS.who="__link"; BS.sim=null; BS.open="";
     if(location.hash!=="#build") location.hash="#build"; else renderBuild();
     setStatus(`Abrindo a build compartilhada de ${f.nome||"um ninja"}.`);

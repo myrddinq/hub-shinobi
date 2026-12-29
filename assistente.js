@@ -140,6 +140,7 @@ const IA_URL = "https://hub-shinobi-ia.hub-shinobi-rafs.workers.dev";
       elementos_secundarios: Object.fromEntries(Object.entries(X.sec || {}).filter(([, v]) => num(v))),
       limite_habilidades_base: 6,
       total_habilidades_base: X.hbN,
+      ...evoParaIA(X),
       habilidades_base_na_ficha: [...X.ownH].map(nomeHB).map((n) => ({ nome: n, tecnicas_que_dependem: porHB(n) })),
       habilidades_base_no_plano: [...X.planH].map(nomeHB).map((n) => ({ nome: n, tecnicas_que_dependem: porHB(n) })),
       vantagens_e_desvantagens_na_ficha: [...X.ownT].map(nomeT),
