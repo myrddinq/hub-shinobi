@@ -181,9 +181,11 @@ function conflitosDe(tipo, id, X) {
   const B = CF.bonusFV;
   if (B.itens[eu] && !cfTem(B.livre, X)) outros.forEach(o => { if (B.itens[o] && B.itens[o] + B.itens[eu] > B.limite) anota(o, cfNome(o), B); });
   // 6) Bom no que faz: até 4 habilidades base (sem contar as extras)
-  const V = CF.vagas, conta = r => r[0] === "h" && !V.extras.includes(r), hbs = outros.filter(conta).length;
+  //    A HB que virou evolução de outra não conta duas vezes (evolucoes.js)
+  const V = CF.vagas, conta = r => r[0] === "h" && !V.extras.includes(r), nomesHB = outros.filter(conta).map(r => hbNome(cfId(r)));
+  const hbs = hbVagas(nomesHB, X.evo), comEu = hbVagas([...nomesHB, hbNome(cfId(eu))], X.evo);
   if (eu === V.de && hbs > V.max) anota("", hbs + " habilidades base", V);
-  else if (conta(eu) && naBuild.has(V.de) && hbs + 1 > V.max) anota(V.de, cfNome(V.de), V);
+  else if (conta(eu) && naBuild.has(V.de) && comEu > V.max && comEu > hbs) anota(V.de, cfNome(V.de), V);
   // 7) Mestiço: kekkei genkais elementais precisam de um elemento em comum
   const M = CF.mestico, meus = M.elementos[eu];
   if (meus && cfTem(M.se, X)) outros.forEach(o => { const e = M.elementos[o]; if (e && !e.some(x => meus.includes(x))) anota(o, cfNome(o), M); });
@@ -204,7 +206,7 @@ function conflitosDaBuild(X) {
 /* A ficha só conta o que o ninja já tem: sem plano e sem simulação */
 function ctxDaFicha(p0) {
   const X = bctx(p0); X.cla = p0.cla || ""; X.attrs = norm(p0).attrs;
-  X.planT = new Set(); X.planH = new Set(); X.planJ = new Set(); X.hbN = X.ownH.size;
+  X.planT = new Set(); X.planH = new Set(); X.planJ = new Set(); evoNoCtx(X);
   return X;
 }
 

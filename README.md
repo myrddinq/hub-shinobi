@@ -27,6 +27,7 @@ Calculadora e fichas para o **Dattebayo! RPG** (fórum de Naruto em dattebayo.ni
 - `app.js`: o comportamento (contas, fichas, troca de abas, planejador).
 - `talentos.js`: lê os talentos e as habilidades da ficha do fórum, separa os iniciais dos obtidos depois e desenha o quadro de qualidades. Depois de mexer, rode `node ferramentas/testar-ficha.js`.
 - `assistente.js`: o tira-dúvidas com IA (o chat do canto da tela).
+- `evolucoes.js`: as habilidades base que substituem outra sem gastar vaga nova (ex.: Mangekyō no lugar do Sharingan). Depois de mexer, rode `node ferramentas/testar-evolucoes.js`.
 - `conflitos.json`: a lista do que não combina, com o motivo e o trecho da regra. Para incluir um caso, copie uma linha de `pares` e troque os nomes (`h:` habilidade base, `t:` talento, `j:` técnica). Depois rode `node ferramentas/testar-conflitos.js`, que confere se tudo existe.
 - `conflitos.js`: lê essa lista e mostra o **!**.
 - `worker/`: a ponte com a IA (Gemini), que roda no Cloudflare (veja [worker/LEIA-ME.md](worker/LEIA-ME.md)).

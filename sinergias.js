@@ -148,7 +148,7 @@ function snPendencias(itens, f) {
    (são do clã ou usam uma habilidade dele): servem de meta. */
 function snMetas(f) {
   return BD.h.filter(g => {
-    if (f.X.ownH.has(g.s) || f.X.planH.has(g.s)) return false;
+    if (f.X.ownH.has(g.s) || f.X.planH.has(g.s) || evoQueCobre(g.n, f.X)) return false;
     if (snSoCriacao(g) && (!f.criacao || f.kekkei)) return false;
     const reqs = snReqs(g); if (reqs.some(r => snImpossivel(r, f))) return false;
     if (/evento global/i.test(g.rq || "")) return false;
@@ -157,7 +157,7 @@ function snMetas(f) {
 }
 
 function snHB(h, f, metas) {
-  const X = f.X; if (X.ownH.has(h.s) || X.planH.has(h.s)) return null;
+  const X = f.X; if (X.ownH.has(h.s) || X.planH.has(h.s) || evoQueCobre(h.n, X)) return null;
   const q = snQuest(h), reqs = snReqs(h);
   if (reqs.some(r => snImpossivel(r, f))) return null;
   if (/recompensa de evento/i.test(h.rq || "") && !q) return null;           // só por evento: não dá para planejar
@@ -260,7 +260,7 @@ function sinergiasDe(X) {
   if (snGuardado.marca === marca) return snGuardado.r;
   const f = snFicha(X), metas = snMetas(f);
   const ordena = L => L.filter(x => x && x.pts > 0).map(x => ({ ...x, mot: x.mot.sort((a, b) => b[0] - a[0]).map(m => m[1]) })).sort((a, b) => b.pts - a.pts || a.n.localeCompare(b.n, "pt-BR"));
-  const r = { f, hb: X.hbN >= 6 ? [] : ordena(BD.h.map(h => snHB(h, f, metas))), tal: ordena(BD.t.map(t => snTal(t, f, metas))) };
+  const r = { f, hb: ordena(BD.h.filter(h => !X.hbCheio(h.s)).map(h => snHB(h, f, metas))), tal: ordena(BD.t.map(t => snTal(t, f, metas))) };
   snGuardado = { marca, r }; return r;
 }
 
@@ -270,7 +270,7 @@ try { SN.fechado = localStorage.getItem("hub-sinergias") === "fechado"; } catch 
 const SN_MAX = { hb: 10, tal: 14 };                              // quantos candidatos a IA recebe
 
 /* "Impressão digital" da build: se mudar, a resposta antiga da IA não vale mais */
-const snMarca = X => JSON.stringify([X.p0.id, X.attrs, X.cla, X.grad, X.sec, [...X.ownH], [...X.planH], [...X.ownT], [...X.planT], [...X.ownJ], [...X.planJ]]);
+const snMarca = X => JSON.stringify([X.p0.id, X.attrs, X.cla, X.grad, X.sec, [...X.ownH], [...X.planH], [...X.ownT], [...X.planT], [...X.ownJ], [...X.planJ], X.evo]);
 
 /* O que vai para a IA: a ficha resumida e só os candidatos do olheiro */
 function snPacote(X, s) {
@@ -283,6 +283,7 @@ function snPacote(X, s) {
     vagas_livres_de_habilidade_base: Math.max(0, 6 - X.hbN),
     habilidades_base_na_ficha: nomes(X.ownH, BHS).map(nome => ({ nome })),
     habilidades_base_no_plano: nomes(X.planH, BHS).map(nome => ({ nome })),
+    ...evoParaIA(X),
     vantagens_e_desvantagens_na_ficha: nomes(X.ownT, BTS),
     vantagens_e_desvantagens_no_plano: nomes(X.planT, BTS),
     tecnicas: [...X.ownJ, ...X.planJ].map(k => JMAP.get(k)?.[0] || k).slice(0, j),
@@ -336,7 +337,7 @@ async function snPedirIA() {
 function snConferir(itens, X) {
   let Y = X; const ficam = [], fora = [];
   itens.forEach(i => {
-    const cheio = i.c.kind === "hb" && Y.hbN >= 6, r = i.c.kind === "hb" ? snReqs(BHS.get(i.c.id)) : BTS.get(i.c.id).r;
+    const cheio = i.c.kind === "hb" && Y.hbCheio(i.c.id), r = i.c.kind === "hb" ? snReqs(BHS.get(i.c.id)) : BTS.get(i.c.id).r;
     const Z = snCom(Y, i.c.kind, i.c.id);
     if (cheio || snConflito(i.c.kind, i.c.id, Y) || snImpossivel(r, snFicha(Y)) || snQuebra(Y, Z)) fora.push(i.c.n); else { ficam.push(i); Y = Z; }
   });
