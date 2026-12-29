@@ -1190,7 +1190,7 @@ function renderBuild(){
     <div class="stats">
       <div class="stat"><div class="k">Vantagens</div><div class="v">${vT}${vP?`<small> +${vP}</small>`:""}<small> pts</small></div><div class="s">${fT(true,["inicial"])} iniciais · ${fT(true,["adquirido"])} depois${fT(true,[""])?` · ${fT(true,[""])} sem origem`:""}${vP?" + plano":""}</div></div>
       <div class="stat"><div class="k">Desvantagens</div><div class="v">${dT}${dP?`<small> +${dP}</small>`:""}<small> pts</small></div><div class="s">${dP?"na ficha + no plano":"na ficha"}</div></div>
-      <div class="stat"><div class="k">Habilidades base</div><div class="v ${X.hbN>6?"badc":""}">${X.hbN}<small> de 6</small></div><div class="s">${X.ownH.size} na ficha${X.planH.size?` + ${X.planH.size} no plano`:""}${X.trocas.size?` · ${X.trocas.size} ${X.trocas.size>1?"viraram":"virou"} evolução`:""}</div></div>
+      <div class="stat"><div class="k">Habilidades base</div><div class="v ${X.hbN>6?"badc":""}">${X.hbN}<small> de 6</small></div><div class="s">${X.ownH.size} na ficha${X.planH.size?` + ${X.planH.size} no plano`:""}${X.trocas.size?` · ${X.trocas.size} ${X.trocas.size>1?"viraram":"virou"} evolução`:""}${X.extras.length?` · ${X.extras.length} extra${X.extras.length>1?"s":""}`:""}</div></div>
       <div class="stat"><div class="k">Técnicas</div><div class="v">${X.ownJ.size}${X.planJ.size?`<small> +${X.planJ.size}</small>`:""}</div><div class="s">${X.planJ.size?"na ficha + no plano":"na ficha"}</div></div>
     </div>
     ${evoResumo(X,canWrite||BS.who==="__zero"||BS.who==="__link")}
@@ -1241,7 +1241,7 @@ function renderBuild(){
     const vis=rows.filter(r=>fmatch(BS.f,r.s));
     body.push(`<div class="row">${qfSelect()}</div>`);
     body.push(chipsHtml(counts,rows.length));
-    body.push(`<p class="note">As vagas são as do site em ${esc(BD.data.split("-").reverse().join("/"))} e mudam com o tempo. Limite: 6 habilidades base por ninja (técnicas extras não contam). A que evolui de outra, como o Mangekyō, fica no lugar dela e não gasta vaga nova.</p>`);
+    body.push(`<p class="note">As vagas são as do site em ${esc(BD.data.split("-").reverse().join("/"))} e mudam com o tempo. Limite: 6 habilidades base por ninja (as kekkei genkais elementais, como Bakuton e Hyōton, e o Fushi Tensei são extras e não contam). A que evolui de outra, como o Mangekyō, fica no lugar dela e não gasta vaga nova.</p>`);
     [...new Set(BD.h.map(h=>h.k))].forEach(k=>{ const g=vis.filter(r=>r.h.k===k); if(!g.length) return;
       body.push(`<h4 class="b-grp">${esc(k)} <span>(${g.length})</span></h4><div class="b-list">${g.map(({h,s})=>{ const open=BS.open==="hb:"+h.s;
         const nj=JDB.filter(r=>(JH.get(nkey(r[0]))||[]).includes(h.n)).length;

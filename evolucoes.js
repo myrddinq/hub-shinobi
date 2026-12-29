@@ -1,4 +1,4 @@
-/* Evoluções: habilidades base (HB) que tomam o lugar de outra e não gastam vaga nova.
+/* Vagas de habilidade base (HB): evoluções, que tomam o lugar de outra, e extras, que não contam no limite de 6.
    Para incluir um caso, copie uma linha do EVO e troque os nomes (iguais aos do fórum):
      evo      a habilidade nova
      de       a habilidade que ela substitui
@@ -15,6 +15,12 @@ const EVO = [
   { evo: "Fūton: Rasenshuriken", de: ["Fūton"], mantem: true, opcional: true, fonte: "substituindo a habilidade base Fūton permanentemente, caso deseje. Essa escolha não pode ser revertida" }
 ];
 
+/* HBs "extra": aparecem na ficha, mas não contam no limite de 6.
+   "Todas kekkei genkais elementais são habilidades base extra" (quem gasta vaga são os elementos que as formam).
+   Shōton e Taiton ficam de fora: a regra delas diz que ocupam o próprio slot. */
+const HB_EXTRA = ["Bakuton", "Futton", "Hyōton", "Jinton", "Jiton", "Mokuton", "Shakuton", "Yōton", "Fushi Tensei"];
+const hbExtra = nome => HB_EXTRA.some(n => nkey(n) === nkey(nome));
+
 /* ---- Contas ---- (as listas usam o nome sem acento e em minúsculas, que é o que o nkey devolve) */
 const evoVale = (e, escolhas) => !e.opcional || (Array.isArray(escolhas) && escolhas.includes(nkey(e.evo)));
 /* Quem foi substituído por quem: Map { "sharingan" → "mangekyo sharingan - enton" } */
@@ -24,7 +30,7 @@ function hbTrocas(nomes, escolhas) {
   return trocas;
 }
 /* Quantas vagas a lista ocupa de verdade */
-const hbVagas = (nomes, escolhas) => new Set(nomes).size - hbTrocas(nomes, escolhas).size;
+const hbVagas = (nomes, escolhas) => new Set(nomes.filter(n => !hbExtra(n))).size - hbTrocas(nomes, escolhas).size;
 /* Endereço da HB ("sharingan") ou "?nome" → nome para comparar */
 const hbNome = s => BHS.has(s) ? nkey(BHS.get(s).n) : String(s).replace(/^\?/, "");
 
@@ -32,8 +38,9 @@ const hbNome = s => BHS.has(s) ? nkey(BHS.get(s).n) : String(s).replace(/^\?/, "
 function evoNoCtx(X) {
   const nomes = [...X.ownH, ...X.planH].map(hbNome);
   X.trocas = hbTrocas(nomes, X.evo);
+  X.extras = [...new Set(nomes.filter(hbExtra))];
   X.hbN = hbVagas(nomes, X.evo);
-  // Não cabe mais esta HB? (uma evolução cabe mesmo com as 6 vagas cheias, porque não gasta vaga nova)
+  // Não cabe mais esta HB? (evolução e extra cabem mesmo com as 6 vagas cheias, porque não gastam vaga)
   X.hbCheio = s => { const n = hbVagas([...nomes, hbNome(s)], X.evo); return n > 6 && n > X.hbN; };
 }
 /* A evolução que já faz o papel desta HB (ex.: Sharingan para quem tem o Mangekyō) */
@@ -46,6 +53,7 @@ const evoMantem = (nome, X) => !!evoQueCobre(nome, X)?.mantem;
 /* ---- Desenho ---- */
 const evoLista = L => L.join(" ou ");
 function evoEtiqueta(h, X) {
+  if (hbExtra(h.n)) return `<span class="b-pts">extra${h.v ? " ·" : ""}</span>`;
   const e = EVO.find(e => nkey(e.evo) === nkey(h.n)), por = evoQueCobre(h.n, X);
   const txt = por ? `virou ${por.evo}` : e ? (e.opcional && !evoVale(e, X.evo) ? `pode substituir ${evoLista(e.de)}` : `evolução de ${evoLista(e.de)}`) : "";
   return txt ? `<span class="b-pts">${esc(txt)}${h.v ? " ·" : ""}</span>` : "";
@@ -56,6 +64,7 @@ function evoCaixa(e, X, pode) {
 }
 /* Dentro da HB aberta */
 function evoDetalhe(h, X, pode) {
+  if (hbExtra(h.n)) return `<p><b>Habilidade extra:</b> aparece na ficha, mas não conta no limite de 6.</p>`;
   const e = EVO.find(e => nkey(e.evo) === nkey(h.n)), por = evoQueCobre(h.n, X);
   if (por) return `<p><b>Não ocupa vaga:</b> ${esc(por.evo)} está no lugar desta habilidade.</p>`;
   if (!e) return "";
@@ -70,4 +79,4 @@ function evoResumo(X, pode) {
     + opc.map(e => `<div class="stack tight">${evoCaixa(e, X, pode)}</div>`).join("");
 }
 /* Para a IA saber por que a lista tem mais nomes do que vagas ocupadas */
-const evoParaIA = X => X.trocas.size ? { evolucoes_que_nao_ocupam_vaga_nova: [...X.trocas].map(([d, e]) => `${BHN.get(e)?.n || e} no lugar de ${BHN.get(d)?.n || d}`) } : {};
+const evoParaIA = X => ({ ...(X.extras.length ? { extras_que_nao_ocupam_vaga: X.extras.map(k => BHN.get(k)?.n || k) } : {}), ...(X.trocas.size ? { evolucoes_que_nao_ocupam_vaga_nova: [...X.trocas].map(([d, e]) => `${BHN.get(e)?.n || e} no lugar de ${BHN.get(d)?.n || d}`) } : {}) });

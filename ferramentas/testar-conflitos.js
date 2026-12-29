@@ -17,7 +17,7 @@ C.clas.forEach(c => { c.b.forEach(ref); fonte(c.f); nivel(c.n); });
 C.limites.forEach(l => { (l.itens || []).forEach(ref); fonte(l.f); nivel(l.n); });
 C.tetos.forEach(t => { ref(t.de); fonte(t.f); });
 Object.keys(C.bonusFV.itens).forEach(ref); fonte(C.bonusFV.f);
-ref(C.vagas.de); C.vagas.extras.forEach(ref); fonte(C.vagas.f);
+ref(C.vagas.de); fonte(C.vagas.f);
 Object.keys(C.mestico.elementos).forEach(ref); fonte(C.mestico.f);
 if (erros.length) { console.log(erros.join("\n")); process.exit(1); }
 console.log(`Tudo certo: ${C.pares.length} regras de pares conferidas.`);

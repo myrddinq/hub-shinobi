@@ -181,8 +181,8 @@ function conflitosDe(tipo, id, X) {
   const B = CF.bonusFV;
   if (B.itens[eu] && !cfTem(B.livre, X)) outros.forEach(o => { if (B.itens[o] && B.itens[o] + B.itens[eu] > B.limite) anota(o, cfNome(o), B); });
   // 6) Bom no que faz: até 4 habilidades base (sem contar as extras)
-  //    A HB que virou evolução de outra não conta duas vezes (evolucoes.js)
-  const V = CF.vagas, conta = r => r[0] === "h" && !V.extras.includes(r), nomesHB = outros.filter(conta).map(r => hbNome(cfId(r)));
+  //    O hbVagas tira as extras e as que viraram evolução (evolucoes.js)
+  const V = CF.vagas, conta = r => r[0] === "h", nomesHB = outros.filter(conta).map(r => hbNome(cfId(r)));
   const hbs = hbVagas(nomesHB, X.evo), comEu = hbVagas([...nomesHB, hbNome(cfId(eu))], X.evo);
   if (eu === V.de && hbs > V.max) anota("", hbs + " habilidades base", V);
   else if (conta(eu) && naBuild.has(V.de) && comEu > V.max && comEu > hbs) anota(V.de, cfNome(V.de), V);

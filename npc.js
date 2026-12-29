@@ -82,7 +82,7 @@ function npcCtx(npc) {
     hasH: n => temH.has(nkey(n)),
     hasJ: n => temJ.has(nkey(n)),
     tecs: npc.tec.map(r => ({ rank: r[1], tipo: r[2] })),
-    hbN: npc.hbs.length
+    hbN: hbVagas(npc.hbs.map(nkey))
   };
 }
 // Requisito: 0 = não cumpre. 1 (cumpre) e 2 (conferir com a staff) deixamos passar, é só um NPC.

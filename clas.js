@@ -294,7 +294,7 @@ function claAplicar(d) {
   });
   const hbs = Array.isArray(d.hbs) ? d.hbs.slice() : [];
   c.hb.filter(h => h[2]).forEach(h => { const n = claNomeHB(c, h[0], h[1]); if (!hbs.some(x => nkey(x) === nkey(n))) { hbs.push(n); auto.hbs.push(n); } });
-  d.hbs = hbs; if (hbs.length > (+d.hbCount || 0)) d.hbCount = hbs.length;
+  d.hbs = hbs; const vagas = hbVagas(hbs.map(nkey), d.evo); if (vagas > (+d.hbCount || 0)) d.hbCount = vagas;
   d.tecnicas = (d.tecnicas || []).slice();
   (c.tec || []).forEach(n => { if (d.tecnicas.some(t => nkey(t.nome) === nkey(n))) return; const r = jinfo(n); d.tecnicas.push(r ? fromDB(r) : { nome: n, rank: "C", tipo: "Ninjutsu" }); auto.tec.push(n); });
   d._claAuto = auto;
@@ -305,7 +305,7 @@ function claDesfazer(d) {
   d.tal = { ...(d.tal || {}) }; d.talOrig = { ...(d.talOrig || {}) };
   a.tal.forEach(k => { delete d.tal[k]; delete d.talOrig[k]; });
   if (a.sob) { d.sobrepeso = 0; delete d.talOrig.sobrepeso; }
-  if (Array.isArray(d.hbs)) { d.hbs = d.hbs.filter(n => !a.hbs.some(x => nkey(x) === nkey(n))); if (+d.hbCount === d.hbs.length + a.hbs.length) d.hbCount = d.hbs.length || ""; }
+  if (Array.isArray(d.hbs)) { const antes = hbVagas(d.hbs.map(nkey), d.evo); d.hbs = d.hbs.filter(n => !a.hbs.some(x => nkey(x) === nkey(n))); if (+d.hbCount === antes) d.hbCount = hbVagas(d.hbs.map(nkey), d.evo) || ""; }
   d.tecnicas = (d.tecnicas || []).filter(t => !a.tec.some(x => nkey(x) === nkey(t.nome)));
   delete d._claAuto;
 }
