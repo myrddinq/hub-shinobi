@@ -94,7 +94,7 @@ function snUsa(tipo, rank, a) {
 /* Contexto igual ao da ficha, mas como se já tivesse mais uma coisa no plano */
 function snCom(X, tipo, slug) {
   const p0 = X.p0, b = p0.build || {};
-  const Y = bctx({ ...p0, build: { tal: [...(b.tal || [])], hb: [...(b.hb || [])], j: [...(b.j || [])], [tipo]: [...(b[tipo] || []), slug] } });
+  const Y = bctx({ ...p0, build: { tal: [...(b.tal || [])], hb: [...(b.hb || [])], j: [...(b.j || [])], sup: [...(b.sup || [])], [tipo]: [...(b[tipo] || []), slug] } });
   Y.cla = X.cla; Y.attrs = X.attrs; Y.grad = X.grad; Y.sec = X.sec;
   return Y;
 }

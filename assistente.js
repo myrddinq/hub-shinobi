@@ -145,6 +145,7 @@ const IA_URL = "https://hub-shinobi-ia.hub-shinobi-rafs.workers.dev";
       habilidades_base_no_plano: [...X.planH].map(nomeHB).map((n) => ({ nome: n, tecnicas_que_dependem: porHB(n) })),
       vantagens_e_desvantagens_na_ficha: [...X.ownT].map(nomeT),
       vantagens_e_desvantagens_no_plano: [...X.planT].map(nomeT),
+      desvantagens_da_ficha_que_a_build_vai_superar: [...X.supT].map(nomeT),
       tecnicas_na_ficha: tecnicas.slice(0, 60),
       tecnicas_no_plano: planJ.slice(0, 30),
       ...(combina ? { combina_segundo_o_hub: combina } : {}),

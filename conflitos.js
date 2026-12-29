@@ -206,6 +206,7 @@ function conflitosDaBuild(X) {
 /* A ficha só conta o que o ninja já tem: sem plano e sem simulação */
 function ctxDaFicha(p0) {
   const X = bctx(p0); X.cla = p0.cla || ""; X.attrs = norm(p0).attrs;
+  X.supT.forEach(s => X.ownT.add(s)); X.supT = new Set(); // a ficha ainda tem as que a build vai superar
   X.planT = new Set(); X.planH = new Set(); X.planJ = new Set(); evoNoCtx(X);
   return X;
 }
