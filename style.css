@@ -201,3 +201,9 @@ header.top{position:relative}
 .ql-nada{color:var(--muted);font-size:13px}
 .tal-row{display:grid;grid-template-columns:minmax(0,1fr) 180px auto;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:8px}
 @media (max-width:520px){.tal-row{grid-template-columns:minmax(0,1fr) auto}.tal-row > span{grid-column:1/-1}}
+
+/* Importar pelo celular: passo a passo */
+#imp-cel p,#imp-cel li{font-size:14px;line-height:1.5}
+#imp-cel p{margin:0}
+.cel-passos{margin:6px 0 10px;padding-left:22px;display:flex;flex-direction:column;gap:6px}
+#imp-cel .cel-ap{border-left:3px solid var(--line);padding-left:10px}
