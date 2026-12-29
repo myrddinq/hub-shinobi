@@ -199,6 +199,9 @@ header.top{position:relative}
 .ql-pts{font-weight:400;font-size:12.5px;color:var(--muted);white-space:nowrap}
 .ql-item p{padding:0 10px 8px;font-size:13px;white-space:pre-line}
 .ql-nada{color:var(--muted);font-size:13px}
+.ql-linha{display:flex;align-items:flex-start;gap:6px} .ql-linha .ql-item{flex:1;min-width:0}
+.ql-linha .btn{padding:6px 10px;font-size:13px}
+.ql-sai .ql-item summary span{text-decoration:line-through;color:var(--muted)}
 .tal-row{display:grid;grid-template-columns:minmax(0,1fr) 180px auto;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:8px}
 @media (max-width:520px){.tal-row{grid-template-columns:minmax(0,1fr) auto}.tal-row > span{grid-column:1/-1}}
 

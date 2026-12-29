@@ -1027,10 +1027,12 @@ function bctx(p0){
   const p=norm(p0), b=p0.build||{}, useSim=BS.who==="__zero"||BS.simOn, sim=BS.sim;
   const X={p0,attrs:useSim&&sim?sim.attrs:p.attrs, grad:useSim&&sim?sim.grad:(p0.graduacao||""), cla:useSim&&sim?sim.cla:(p0.cla||""), sec:useSim&&sim?sim.sec:p.sec, peric:p.peric};
   X.ownT=new Set(); X.talL=talDaFicha(p); X.talL.forEach(x=>{ if(x.t) X.ownT.add(x.t.s); });
+  // Desvantagens que esta build vai superar: continuam na ficha, mas a build é conferida sem elas
+  X.supT=new Set((b.sup||[]).filter(s=>X.ownT.has(s)&&BTS.get(s)&&!BTS.get(s).v)); X.supT.forEach(s=>X.ownT.delete(s));
   const oh=ownHBs(p0); X.hbDerived=oh.derived; X.ownHList=oh.list;
   X.ownH=new Set(oh.list.map(n=>BHN.get(nkey(n))?.s||("?"+nkey(n))));
   X.ownJ=new Set((p0.tecnicas||[]).map(t=>nkey(t.nome)));
-  X.planT=new Set((b.tal||[]).filter(s=>!X.ownT.has(s))); X.planH=new Set((b.hb||[]).filter(s=>!X.ownH.has(s))); X.planJ=new Set((b.j||[]).map(nkey).filter(k=>!X.ownJ.has(k)));
+  X.planT=new Set((b.tal||[]).filter(s=>!X.ownT.has(s)&&!X.supT.has(s))); X.planH=new Set((b.hb||[]).filter(s=>!X.ownH.has(s))); X.planJ=new Set((b.j||[]).map(nkey).filter(k=>!X.ownJ.has(k)));
   X.hasT=n=>{const t=BTN.get(nkey(n)); return !!t&&(X.ownT.has(t.s)||X.planT.has(t.s));};
   X.hasH=n=>{const h=BHN.get(nkey(n)); const s=h?h.s:"?"+nkey(n); return X.ownH.has(s)||X.planH.has(s)||evoMantem(n,X);};
   X.hasJ=n=>X.ownJ.has(nkey(n))||X.planJ.has(nkey(n));
@@ -1078,7 +1080,7 @@ const and=items=>items.some(x=>x[0]===0)?0:items.some(x=>x[0]===2)?2:1;
 const ST_OF=n=>n===1?"ok":n===0?"no":"chk";
 
 function talSt(t,X){
-  if(X.ownT.has(t.s)) return {st:"tem"}; if(X.planT.has(t.s)) return {st:"plano"};
+  if(X.supT.has(t.s)) return {st:"sup"}; if(X.ownT.has(t.s)) return {st:"tem"}; if(X.planT.has(t.s)) return {st:"plano"};
   const inn=Array.isArray(t.r)&&t.r.includes("i"); const r=inn?t.r.filter(x=>x!=="i"):t.r; const e=evalReq(r,X);
   return {st:inn?"cri":ST_OF(e[0]),e,inn,miss:missOf(e[3]?[e]:e[2])};
 }
@@ -1105,8 +1107,8 @@ function jSt(r,X){
 }
 
 /* Desenho */
-const BADGE={tem:["Tenho","own"],plano:["No plano","plan"],ok:["Pode pegar","ok"],no:["Falta requisito","no"],chk:["Conferir","chk"],cri:["Só na criação","cri"]};
-const FILT=[["all","Todos"],["build","Na build"],["ok","Posso pegar"],["um","Falta 1 requisito"],["no","Falta requisito"],["chk","Conferir"],["cri","Só na criação"],["conf","! Não combina"]];
+const BADGE={tem:["Tenho","own"],plano:["No plano","plan"],ok:["Pode pegar","ok"],no:["Falta requisito","no"],chk:["Conferir","chk"],cri:["Só na criação","cri"],sup:["Vai superar","plan"]};
+const FILT=[["all","Todos"],["build","Na build"],["ok","Posso pegar"],["um","Falta 1 requisito"],["no","Falta requisito"],["chk","Conferir"],["cri","Só na criação"],["sup","Vai superar"],["conf","! Não combina"]];
 /* s é o resultado de talSt/hbSt/jSt: {st, miss}, mais conf: a lista do que não combina (conflitos.js) */
 const comConf=(s,kind,id,X)=>({...s,conf:typeof conflitosDe==="function"?conflitosDe(kind,id,X):[]});
 const fmatch=(f,s)=>f==="all"||(f==="conf"?!!(s.conf&&s.conf.length):f==="build"?(s.st==="tem"||s.st==="plano"):f==="um"?(s.st==="no"&&s.miss===1):f===s.st);
@@ -1122,8 +1124,14 @@ function rowHtml(kind,id,name,right,st,open,detail,conf){
   const key=kind+":"+id;
   return `<div class="b-item${open?" open":""}"><button type="button" class="b-row" data-open="${esc(key)}" aria-expanded="${open}"><span class="b-name">${esc(name)}${cf?cfSelo(conf):""}</span><span class="b-right">${right}${badge(st)}</span></button>${open?`<div class="b-det">${cf?cfDetalhe(conf):""}${detail}</div>`:""}</div>`;
 }
+/* Botão de retirar uma desvantagem. Com ninja da ficha, só marca na build ("sup" = vai superar);
+   na simulação do zero não existe ficha para proteger, então tira de uma vez. */
+function supBtn(id,sai){ const n=esc(BTS.get(id)?.n||id);
+  return sai?`<button type="button" class="btn" data-act="unsup" data-k="tal" data-id="${esc(id)}" aria-label="Manter ${n} na build">Desfazer</button>`
+    :`<button type="button" class="btn" data-act="${BS.who==="__zero"?"unown":"sup"}" data-k="tal" data-id="${esc(id)}" aria-label="Retirar ${n} da build">Retirar</button>`; }
 function actBtns(kind,id,st){
   const own=st==="tem", plan=st==="plano"; if(!canWrite&&BS.who!=="__zero") return `<p class="note">Você só pode ler este hub.</p>`;
+  if(kind==="tal"&&(st==="sup"||own&&BS.who!=="__zero"&&!BTS.get(id)?.v)) return `<div class="row">${supBtn(id,st==="sup")}<button class="btn" data-act="unown" data-k="tal" data-id="${esc(id)}">Já superei: tirar da ficha</button></div>`;
   return `<div class="row">${own?`<button class="btn" data-act="unown" data-k="${kind}" data-id="${esc(id)}">Tirar da ficha</button>`:`<button class="btn" data-act="own" data-k="${kind}" data-id="${esc(id)}">Já tenho</button>`}
     ${own?"":plan?`<button class="btn" data-act="unplan" data-k="${kind}" data-id="${esc(id)}">Tirar do plano</button>`:`<button class="btn primary" data-act="plan" data-k="${kind}" data-id="${esc(id)}">Pôr no plano</button>`}</div>`;
 }
@@ -1132,7 +1140,7 @@ function chipsHtml(counts,total){ return `<div class="chips b-f">${FILT.filter((
 /* Várias builds no mesmo ninja.
    A build aberta fica em p0.build (como antes). As outras ficam guardadas em p0.builds,
    e p0.bAtiva diz qual posição da lista está aberta. */
-const bClean=b=>({tal:[...(b?.tal||[])],hb:[...(b?.hb||[])],j:[...(b?.j||[])]});
+const bClean=b=>({tal:[...(b?.tal||[])],hb:[...(b?.hb||[])],j:[...(b?.j||[])],sup:[...(b?.sup||[])]});
 function bList(p0){
   const L=(Array.isArray(p0.builds)&&p0.builds.length?p0.builds:[{nome:"Build 1"}]).map(x=>({nome:x.nome||"Build",...bClean(x)}));
   const i=Math.max(0,Math.min(p0.bAtiva|0,L.length-1));
@@ -1143,7 +1151,7 @@ function bMulti(act,val){
   const p0=bPerson(); if(!p0) return; if(!canWrite&&p0.id!=="__zero"&&p0.id!=="__link") return;
   let {L,i}=bList(p0);
   if(act==="switch"){ i=+val; }
-  else if(act==="new"){ L.push({nome:`Build ${L.length+1}`,tal:[],hb:[],j:[]}); i=L.length-1; }
+  else if(act==="new"){ L.push({nome:`Build ${L.length+1}`,tal:[],hb:[],j:[],sup:[]}); i=L.length-1; }
   else if(act==="dup"){ L.push({...bClean(L[i]),nome:`${L[i].nome} (cópia)`}); i=L.length-1; }
   else if(act==="del"){ if(L.length<2||!confirm(`Apagar a build “${L[i].nome}”?`)) return; L.splice(i,1); i=Math.max(0,i-1); }
   else if(act==="rename"){ L[i].nome=String(val||"").trim().slice(0,40)||`Build ${i+1}`; }
@@ -1155,6 +1163,12 @@ function bMulti(act,val){
 function simDiff(p0,sim){ const pn=norm(p0);
   return ATTRS.some(([k])=>(sim.attrs[k]|0)!==(pn.attrs[k]|0)) || (sim.grad||"")!==(p0.graduacao||"Genin") || (sim.cla||"")!==(p0.cla||"")
     || Object.keys(sim.sec).some(k=>num(sim.sec[k])!==num(pn.sec[k])); }
+// Sai do planejador e mostra a ficha deste ninja na aba Personagens
+function abrirFicha(id){
+  selId=id; editing=false; renderRoster(); renderDetail();
+  if(location.hash!=="#personagens"){ history.pushState(null,"","#personagens"); } route();
+  $("detail").scrollIntoView({block:"start"}); // no celular a lista de ninjas vem antes da ficha
+}
 function simApply(){
   const p0=bPerson(); if(!p0||p0.id==="__zero"||!canWrite) return;
   const sim=BS.sim, r=attrRules(sim.attrs);
@@ -1163,6 +1177,7 @@ function simApply(){
   BS.simOn=false; BS.sim=null;
   bSave(p0,{attrs:{...sim.attrs},graduacao:sim.grad,cla:sim.cla,sec});
   setStatus(`Valores simulados aplicados na ficha de ${p0.nome||"ninja"}.`);
+  if(p0.id!=="__link") abrirFicha(p0.id); // a build do link não tem ficha guardada para mostrar
 }
 function renderBuild(){
   const root=$("b-root"); if(!root) return;
@@ -1178,8 +1193,8 @@ function renderBuild(){
   // pontos
   const pts=(set,adv)=>[...set].map(s=>BTS.get(s)).filter(t=>t&&!!t.v===adv).reduce((a,t)=>a+t.c,0);
   const fT=(adv,o)=>talPontos(X.talL.filter(x=>x.vant===adv&&(!o||o.includes(x.orig)))); // talento inato do clã não gasta pontos
-  const vT=fT(true), vP=pts(X.planT,true), dT=fT(false), dP=pts(X.planT,false);
-  const planned=[...[...X.planT].map(s=>["tal",s,BTS.get(s)?.n||s]),...[...X.planH].map(s=>["hb",s,BHS.get(s)?.n||s]),...[...X.planJ].map(k=>["j",JMAP.get(k)?.[0]||k,JMAP.get(k)?.[0]||k])];
+  const vT=fT(true), vP=pts(X.planT,true), dS=pts(X.supT,false), dT=fT(false), dP=pts(X.planT,false);
+  const planned=[...[...X.planT].map(s=>["tal",s,BTS.get(s)?.n||s]),...[...X.planH].map(s=>["hb",s,BHS.get(s)?.n||s]),...[...X.planJ].map(k=>["j",JMAP.get(k)?.[0]||k,JMAP.get(k)?.[0]||k]),...[...X.supT].map(s=>["sup",s,"Superar "+(BTS.get(s)?.n||s)])];
   const opts=people.map(p=>`<option value="${esc(p.id)}"${p.id===BS.who?" selected":""}>${esc(p.nome||"Sem nome")}</option>`).join("")+`<option value="__zero"${BS.who==="__zero"?" selected":""}>Simulação do zero (não salva)</option>`+(BS.link?`<option value="__link"${BS.who==="__link"?" selected":""}>Build do link: ${esc(BS.link.nome||"Sem nome")} (não salva)</option>`:"");
   const sim=BS.sim, simOn=BS.who==="__zero"||BS.simOn;
   let html=`<div class="panel stack">
@@ -1189,19 +1204,19 @@ function renderBuild(){
     <p class="note">Marque o que o ninja já tem e ponha no plano o que quer pegar. O hub confere os requisitos oficiais do fórum (lidos em ${esc(BD.data.split("-").reverse().join("/"))}) contando o que já está no plano, então dá para planejar em cadeia. Os requisitos das habilidades base vêm das quests do fórum; o que depende da staff (cenas, acesso a kinjutsu, “capacidade de usar”) aparece como “Conferir”.</p>
     <div class="stats">
       <div class="stat"><div class="k">Vantagens</div><div class="v">${vT}${vP?`<small> +${vP}</small>`:""}<small> pts</small></div><div class="s">${fT(true,["inicial"])} iniciais · ${fT(true,["adquirido"])} depois${fT(true,[""])?` · ${fT(true,[""])} sem origem`:""}${vP?" + plano":""}</div></div>
-      <div class="stat"><div class="k">Desvantagens</div><div class="v">${dT}${dP?`<small> +${dP}</small>`:""}<small> pts</small></div><div class="s">${dP?"na ficha + no plano":"na ficha"}</div></div>
+      <div class="stat"><div class="k">Desvantagens</div><div class="v">${dT}${dS?`<small> −${dS}</small>`:""}${dP?`<small> +${dP}</small>`:""}<small> pts</small></div><div class="s">na ficha${dS?" − a superar":""}${dP?" + no plano":""}</div></div>
       <div class="stat"><div class="k">Habilidades base</div><div class="v ${X.hbN>6?"badc":""}">${X.hbN}<small> de 6</small></div><div class="s">${X.ownH.size} na ficha${X.planH.size?` + ${X.planH.size} no plano`:""}${X.trocas.size?` · ${X.trocas.size} ${X.trocas.size>1?"viraram":"virou"} evolução`:""}${X.extras.length?` · ${X.extras.length} extra${X.extras.length>1?"s":""}`:""}</div></div>
       <div class="stat"><div class="k">Técnicas</div><div class="v">${X.ownJ.size}${X.planJ.size?`<small> +${X.planJ.size}</small>`:""}</div><div class="s">${X.planJ.size?"na ficha + no plano":"na ficha"}</div></div>
     </div>
     ${evoResumo(X,canWrite||BS.who==="__zero"||BS.who==="__link")}
-    ${talBloco(pn,BS.who==="__zero"?"Talentos marcados como “Já tenho”":`Talentos na ficha de ${p0.nome||"ninja"}`)}
+    ${talBloco(pn,BS.who==="__zero"?"Talentos marcados como “Já tenho”":`Talentos na ficha de ${p0.nome||"ninja"}`,canWrite?{sup:X.supT,aviso:BS.who==="__zero"?"":"“Retirar” vale só nesta build, a ficha não muda"}:null)}
     ${X.hbDerived&&BS.who!=="__zero"?`<p class="note">Habilidades base deduzidas das técnicas e habilidades da ficha: ${esc(X.ownHList.join(", ")||"nenhuma")}. Use “Já tenho” na aba Habilidades base para acertar.</p>`:""}
     ${(()=>{ const {L,i}=bList(p0); const can=canWrite||BS.who==="__zero"||BS.who==="__link";
-      return `<div class="row b-builds"><label class="f" style="min-width:180px">Build aberta<select id="b-bsel">${L.map((x,k)=>`<option value="${k}"${k===i?" selected":""}>${esc(x.nome)} (${x.tal.length+x.hb.length+x.j.length})</option>`).join("")}</select></label>
+      return `<div class="row b-builds"><label class="f" style="min-width:180px">Build aberta<select id="b-bsel">${L.map((x,k)=>`<option value="${k}"${k===i?" selected":""}>${esc(x.nome)} (${x.tal.length+x.hb.length+x.j.length+x.sup.length})</option>`).join("")}</select></label>
         ${can?`<label class="f" style="min-width:160px">Nome da build<input id="b-bname" maxlength="40" value="${esc(L[i].nome)}"></label>
         <button type="button" class="btn" data-bm="new">Nova build</button><button type="button" class="btn" data-bm="dup">Duplicar</button>${L.length>1?`<button type="button" class="btn danger" data-bm="del">Apagar esta</button>`:""}`:""}</div>
       <p class="note">Cada build é um plano diferente para o mesmo ninja (por exemplo, uma focada em Ninjutsu e outra em Taijutsu). O que está em “Já tenho” vale para todas.</p>`; })()}
-    ${planned.length?`<div class="stack tight"><h3>No plano</h3><div class="chips">${planned.map(([k,id,n])=>`<span class="pchip">${esc(n)}${typeof cfSelo==="function"?cfSelo(conflitosDe(k,id,X)):""}<button type="button" aria-label="Tirar ${esc(n)} do plano" data-act="unplan" data-k="${k}" data-id="${esc(id)}">×</button></span>`).join("")}</div></div>`:""}
+    ${planned.length?`<div class="stack tight"><h3>No plano</h3><div class="chips">${planned.map(([k,id,n])=>`<span class="pchip">${esc(n)}${typeof cfSelo==="function"&&k!=="sup"?cfSelo(conflitosDe(k,id,X)):""}<button type="button" aria-label="Tirar ${esc(n)} do plano" data-act="${k==="sup"?"unsup":"unplan"}" data-k="${k==="sup"?"tal":k}" data-id="${esc(id)}">×</button></span>`).join("")}</div></div>`:""}
     ${typeof cfResumo==="function"?cfResumo(X,"Não combina nesta build"):""}
     <details class="box" id="b-simbox"${BS.who==="__zero"||BS.simOpen?" open":""}><summary>Simular atributos, graduação e clã</summary>
       ${BS.who==="__zero"?"":`<label class="c" style="margin-bottom:8px"><input type="checkbox" id="b-simon"${BS.simOn?" checked":""}> Usar estes valores no lugar da ficha (só aqui, não salva)</label>`}
@@ -1212,7 +1227,7 @@ function renderBuild(){
       ${(()=>{ const r=attrRules(sim.attrs); return `<p class="note" style="margin-top:8px">Soma dos atributos: <b class="${r.soma>ATTR_MAX_SUM?"badc":""}">${r.soma}</b> de ${ATTR_MAX_SUM}.</p>${r.msgs.map(m=>`<div class="callout">${esc(m)}</div>`).join("")}`; })()}
       ${simOn?"":`<p class="note" style="margin-top:6px">Desligado: os requisitos usam os valores da ficha.</p>`}
       ${BS.who==="__zero"?"":`<div class="row" style="margin-top:8px"><button type="button" class="btn" id="b-sim-reset">Voltar aos valores da ficha</button>${canWrite?`<button type="button" class="btn primary" id="b-sim-apply"${simDiff(p0,sim)&&!attrRules(sim.attrs).msgs.length?"":" disabled"}>Aplicar na ficha</button>`:""}</div>
-      <p class="note">Nada aqui muda a ficha até você clicar em “Aplicar na ficha”.</p>`}
+      <p class="note">Nada aqui muda a ficha até você clicar em “Aplicar na ficha”.${BS.who==="__link"?"":" Aí o hub salva e abre a ficha do ninja."}</p>`}
     </details>
     <div class="spread"><nav class="tabs" aria-label="O que planejar">
       <a href="#build" data-tab="tal" aria-current="${BS.tab==="tal"?"page":"false"}">Talentos (${BD.t.length})</a>
@@ -1231,7 +1246,7 @@ function renderBuild(){
     body.push(chipsHtml(counts,rows.length));
     [1,2,3,4].forEach(k=>{ const g=vis.filter(r=>r.t.k===k).sort((a,b)=>a.t.n.localeCompare(b.t.n,"pt")); if(!g.length) return;
       body.push(`<h4 class="b-grp">${BCAT[k]} <span>(${g.length})</span></h4><div class="b-list">${g.map(({t,s})=>{ const open=BS.open==="tal:"+t.s;
-        const det=open?`${t.d?`<p>${esc(t.d)}</p>`:""}${t.e?`<div class="txt"><h3>Efeito</h3><p>${esc(t.e)}</p></div>`:""}${t.sp?`<p class="note"><b>Especial:</b> ${esc(t.sp)}</p>`:""}${t.rt?`<p><b>Requisito:</b> ${esc(t.rt)}</p>`:""}${s.inn?`<p class="note">Só pode ser escolhido na criação do personagem.</p>`:""}${s.e&&s.e[2]&&s.e[2].length?`<div><h3>Requisitos</h3>${reqTree(s.e[3]?[s.e]:s.e[2])}</div>`:s.st==="tem"||s.st==="plano"?"":`<p class="note">Sem requisitos.</p>`}${t.m>1?`<p class="note">Pode ser pego até ${t.m} vezes.</p>`:""}${t.q?`<p class="note"><b>Quest:</b> <a href="https://dattebayo.ninja/quests/${esc(t.q[0])}" target="_blank" rel="noopener">${esc(t.q[1])} ${esc(t.n)}</a> · Rank ${esc(t.q[2])} · ${t.q[3]} post${t.q[3]===1?"":"s"} · ${esc(t.q[4])}</p>`:(t.v?`<p class="note">Sem quest no catálogo para pegar depois da criação.</p>`:"")}${s.st==="tem"&&(canWrite||BS.who==="__zero")?`<label class="f" style="max-width:220px">De onde veio<select data-orig="${esc(t.s)}">${talOrigOpcoes((X.talL.find(x=>x.t===t)||{}).orig)}</select></label>`:""}${actBtns("tal",t.s,s.st)}`:"";
+        const det=open?`${t.d?`<p>${esc(t.d)}</p>`:""}${t.e?`<div class="txt"><h3>Efeito</h3><p>${esc(t.e)}</p></div>`:""}${t.sp?`<p class="note"><b>Especial:</b> ${esc(t.sp)}</p>`:""}${t.rt?`<p><b>Requisito:</b> ${esc(t.rt)}</p>`:""}${s.inn?`<p class="note">Só pode ser escolhido na criação do personagem.</p>`:""}${s.e&&s.e[2]&&s.e[2].length?`<div><h3>Requisitos</h3>${reqTree(s.e[3]?[s.e]:s.e[2])}</div>`:s.st==="tem"||s.st==="plano"||s.st==="sup"?"":`<p class="note">Sem requisitos.</p>`}${t.m>1?`<p class="note">Pode ser pego até ${t.m} vezes.</p>`:""}${t.q?`<p class="note"><b>Quest:</b> <a href="https://dattebayo.ninja/quests/${esc(t.q[0])}" target="_blank" rel="noopener">${esc(t.q[1])} ${esc(t.n)}</a> · Rank ${esc(t.q[2])} · ${t.q[3]} post${t.q[3]===1?"":"s"} · ${esc(t.q[4])}</p>`:(t.v?`<p class="note">Sem quest no catálogo para pegar depois da criação.</p>`:"")}${s.st==="tem"&&(canWrite||BS.who==="__zero")?`<label class="f" style="max-width:220px">De onde veio<select data-orig="${esc(t.s)}">${talOrigOpcoes((X.talL.find(x=>x.t===t)||{}).orig)}</select></label>`:""}${actBtns("tal",t.s,s.st)}`:"";
         return rowHtml("tal",t.s,t.n,`<span class="b-pts">${t.c} pt${t.c===1?"":"s"}</span>`,s.st,open,det,s.conf); }).join("")}</div>`); });
     if(!vis.length) body.push(`<div class="empty">Nada nesse filtro.</div>`);
   } else if(BS.tab==="hb"){
@@ -1286,11 +1301,12 @@ async function bSave(p0,patch){
 }
 function bAct(act,kind,id){
   const p0=bPerson(); if(!p0) return; const X=bctx(p0);
-  const b={tal:[...(p0.build?.tal||[])],hb:[...(p0.build?.hb||[])],j:[...(p0.build?.j||[])]};
+  const b={tal:[...(p0.build?.tal||[])],hb:[...(p0.build?.hb||[])],j:[...(p0.build?.j||[])],sup:[...(p0.build?.sup||[])]};
   const rm=(arr,v)=>arr.filter(x=>nkey(x)!==nkey(v));
   if(act==="plan"){ b[kind]=rm(b[kind],id).concat([id]); return bSave(p0,{build:b}); }
   if(act==="unplan"){ b[kind]=rm(b[kind],id); return bSave(p0,{build:b}); }
-  const own=act==="own";
+  if(act==="sup"||act==="unsup"){ b.sup=rm(b.sup,id); if(act==="sup") b.sup.push(id); return bSave(p0,{build:b}); }
+  const own=act==="own"; if(kind==="tal") b.sup=rm(b.sup,id);
   if(kind==="tal"){ const t=BTS.get(id); const key=TALK.get(nkey(t.n))||t.s; const tal={...(p0.tal||{})}, talOrig={...(p0.talOrig||{})}; b.tal=rm(b.tal,id);
     const peso=/^sobrepeso-(\d)0kg/.exec(t.s); // Sobrepeso é um número na ficha (0 a 3), não uma marca
     if(peso){ delete tal[t.s]; if(!own) delete talOrig.sobrepeso; return bSave(p0,{tal,talOrig,sobrepeso:own?+peso[1]:0,build:b}); }
@@ -1355,7 +1371,7 @@ async function unpackCode(code){
   return JSON.parse(new TextDecoder().decode(bytes));
 }
 // Só a lista de "no plano", limpa (texto curto, no máximo 200 de cada).
-function cleanBuild(b){ const out={}; ["tal","hb","j"].forEach(k=>{ if(Array.isArray(b?.[k])) out[k]=b[k].filter(x=>typeof x==="string").slice(0,200).map(x=>x.slice(0,80)); }); return out; }
+function cleanBuild(b){ const out={}; ["tal","hb","j","sup"].forEach(k=>{ if(Array.isArray(b?.[k])) out[k]=b[k].filter(x=>typeof x==="string").slice(0,200).map(x=>x.slice(0,80)); }); return out; }
 // O que vai no link: a ficha (sem foto) + o plano. Se a simulação está ligada, vai o que está simulado.
 function buildForLink(p0){
   const f=sanitize(p0); f.hbs=ownHBs(p0).list; f.build=cleanBuild(p0.build);

@@ -108,19 +108,24 @@ function talDaFicha(p, semPeso) {
 const talPontos = lista => lista.reduce((s, x) => s + (x.orig === "inato" || !x.t ? 0 : x.t.c), 0);
 
 /* ---- 3) Desenho ---- */
-function talBloco(p, titulo) {
+// plano só no Planejador ({ sup, aviso }): mostra "Retirar" nas desvantagens; sup = as que a build vai superar
+function talBloco(p, titulo, plano) {
   const L = talDaFicha(p), of = typeof claOficial === "function" && p.cla ? claOficial(p.cla) : null;
   const grupos = [
     ["ini", "Iniciais", "da criação do personagem", L.filter(x => x.vant && (x.orig === "inicial" || x.orig === "inato")), of && of.v],
     ["adq", "Obtidas depois", "pós-criação, em quests e treinos", L.filter(x => x.vant && x.orig === "adquirido"), of && of.p],
     ["sem", "Falta separar", "importe a ficha de novo ou marque em Editar ficha", L.filter(x => x.vant && !x.orig), 0],
-    ["des", "Desvantagens", "", L.filter(x => !x.vant), 0]
+    ["des", "Desvantagens", plano && plano.aviso || "", L.filter(x => !x.vant), 0]
   ].filter(([id, , , l]) => l.length || id === "ini" || id === "adq");
-  const item = x => `<details class="ql-item"><summary><span>${esc(x.n)}</span><span class="ql-pts">${x.orig === "inato" ? "inato" : x.t ? `${x.t.c} pt${x.t.c === 1 ? "" : "s"}` : ""}</span></summary>${x.t && x.t.e ? `<p>${esc(x.t.e)}</p>` : `<p>Sem descrição nos dados do hub.</p>`}${!x.vant && x.orig ? `<p class="note">${TAL_ORIG[x.orig]}</p>` : ""}</details>`;
+  const sai = x => !!(plano && x.t && plano.sup.has(x.t.s));
+  // Como tirar a desvantagem de verdade: a quest "Superar" do fórum
+  const quest = x => { const q = !x.vant && x.t && x.t.q; return q && q[1] === "Superar" ? `<p class="note">Para superar: <a href="https://dattebayo.ninja/quests/${esc(q[0])}" target="_blank" rel="noopener">quest Rank ${esc(q[2])}</a>, ${q[3]} post${q[3] === 1 ? "" : "s"}, ${esc(q[4])}.</p>` : plano && !x.vant && x.t ? `<p class="note">O fórum não lista quest para superar esta.</p>` : ""; };
+  const linha = x => plano && !x.vant && x.t ? `<div class="ql-linha${sai(x) ? " ql-sai" : ""}">${item(x)}${supBtn(x.t.s, sai(x))}</div>` : item(x);
+  const item = x => `<details class="ql-item"><summary><span>${esc(x.n)}</span><span class="ql-pts">${x.orig === "inato" ? "inato" : x.t ? `${x.t.c} pt${x.t.c === 1 ? "" : "s"}` : ""}</span></summary>${x.t && x.t.e ? `<p>${esc(x.t.e)}</p>` : `<p>Sem descrição nos dados do hub.</p>`}${!x.vant && x.orig ? `<p class="note">${TAL_ORIG[x.orig]}</p>` : ""}${quest(x)}</details>`;
   return `<section class="ql" aria-label="${esc(titulo)}"><h3>${esc(titulo)}</h3>
     ${L.length ? `<div class="ql-grid">${grupos.map(([id, n, sub, l, max]) => `<div class="ql-col ql-${id}">
-      <div class="ql-cab"><b>${n}</b><span>${talPontos(l)}${max ? ` de ${max}` : ""} pt${talPontos(l) === 1 && !max ? "" : "s"}</span></div>${sub ? `<p class="note">${sub}</p>` : ""}
-      ${l.length ? l.map(item).join("") : `<p class="ql-nada">Nenhuma</p>`}</div>`).join("")}</div>
+      <div class="ql-cab"><b>${n}</b><span>${talPontos(l)}${l.some(sai) ? ` − ${talPontos(l.filter(sai))}` : ""}${max ? ` de ${max}` : ""} pt${talPontos(l) === 1 && !max ? "" : "s"}</span></div>${sub ? `<p class="note">${sub}</p>` : ""}
+      ${l.length ? l.map(linha).join("") : `<p class="ql-nada">Nenhuma</p>`}</div>`).join("")}</div>
     <p class="note">Clique em uma qualidade para ver o que ela faz.</p>` : `<p class="note">Nenhum talento na ficha ainda. Importe a ficha do fórum ou adicione em “Editar ficha”.</p>`}</section>`;
 }
 
