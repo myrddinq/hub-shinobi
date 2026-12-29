@@ -143,6 +143,8 @@ const IA_URL = "https://hub-shinobi-ia.hub-shinobi-rafs.workers.dev";
       ...evoParaIA(X),
       habilidades_base_na_ficha: [...X.ownH].map(nomeHB).map((n) => ({ nome: n, tecnicas_que_dependem: porHB(n) })),
       habilidades_base_no_plano: [...X.planH].map(nomeHB).map((n) => ({ nome: n, tecnicas_que_dependem: porHB(n) })),
+      // Para a IA não sugerir habilidade exclusiva de outro clã (cla-exclusivas.js)
+      habilidades_de_outros_clas_que_este_ninja_nao_pode_ter: claEscondidas(X).h.map((h) => h.n),
       vantagens_e_desvantagens_na_ficha: [...X.ownT].map(nomeT),
       vantagens_e_desvantagens_no_plano: [...X.planT].map(nomeT),
       desvantagens_da_ficha_que_a_build_vai_superar: [...X.supT].map(nomeT),

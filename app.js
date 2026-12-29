@@ -1085,6 +1085,8 @@ function talSt(t,X){
   return {st:inn?"cri":ST_OF(e[0]),e,inn,miss:missOf(e[3]?[e]:e[2])};
 }
 function hbEval(h,X){
+  const tp=hbTransplante(h,X); // de outro clã, mas dá para transplantar (cla-exclusivas.js)
+  if(tp){ const it=tpItens(tp,X); if(X.hbCheio(h.s)) it.push([0,"já tem 6 habilidades base (o limite)"]); return [and(it),it]; }
   const it=[]; const own=evalReq(h.r,X); if(own[3]) it.push(own); else if(own[2]&&own[2].length) it.push(...own[2]);
   const q=h.qs&&h.qs[0]; let qe=null;
   if(q){ qe=evalReq(q.r,X); it.push([qe[0],`quest ${q.n} (Rank ${q.rk}, ${q.p} posts, ${q.f})`,qe[2],false]); }
@@ -1190,6 +1192,7 @@ function renderBuild(){
   // Veio do guia de clãs ("Montar build com este clã"): simula o ninja como membro daquele clã
   if(BS.wantCla){ BS.sim.cla=BS.wantCla; BS.simOn=true; BS.simOpen=true; BS.wantCla=""; }
   const X=bctx(p0);
+  const fora=claEscondidas(X), listaH=BD.h.filter(h=>!fora.h.includes(h)), listaJ=JDB.filter(r=>!fora.j(r)); // sem as HBs exclusivas de outros clãs
   // pontos
   const pts=(set,adv)=>[...set].map(s=>BTS.get(s)).filter(t=>t&&!!t.v===adv).reduce((a,t)=>a+t.c,0);
   const fT=(adv,o)=>talPontos(X.talL.filter(x=>x.vant===adv&&(!o||o.includes(x.orig)))); // talento inato do clã não gasta pontos
@@ -1231,8 +1234,8 @@ function renderBuild(){
     </details>
     <div class="spread"><nav class="tabs" aria-label="O que planejar">
       <a href="#build" data-tab="tal" aria-current="${BS.tab==="tal"?"page":"false"}">Talentos (${BD.t.length})</a>
-      <a href="#build" data-tab="hb" aria-current="${BS.tab==="hb"?"page":"false"}">Habilidades base (${BD.h.length})</a>
-      <a href="#build" data-tab="j" aria-current="${BS.tab==="j"?"page":"false"}">Jutsus (${JDB.length})</a></nav>
+      <a href="#build" data-tab="hb" aria-current="${BS.tab==="hb"?"page":"false"}">Habilidades base (${listaH.length})</a>
+      <a href="#build" data-tab="j" aria-current="${BS.tab==="j"?"page":"false"}">Jutsus (${listaJ.length})</a></nav>
       <input id="b-q" type="search" placeholder="Buscar por nome" value="${esc(BS.q)}" style="max-width:280px"></div>
   </div>`;
   const q=nkey(BS.q);
@@ -1251,32 +1254,35 @@ function renderBuild(){
     if(!vis.length) body.push(`<div class="empty">Nada nesse filtro.</div>`);
   } else if(BS.tab==="hb"){
     const viaQ=h=>h.qs.length>0&&!h.cr; // não dá para escolher na criação, só pela quest
-    const rows=BD.h.filter(h=>!BS.qf||(BS.qf==="via"?viaQ(h):!h.qs.length)).map(h=>({h,s:comConf(hbSt(h,X),"hb",h.s,X)})).filter(r=>!q||nkey(r.h.n).includes(q));
+    const rows=listaH.filter(h=>!BS.qf||(BS.qf==="via"?viaQ(h):!h.qs.length)).map(h=>({h,s:comConf(hbSt(h,X),"hb",h.s,X)})).filter(r=>!q||nkey(r.h.n).includes(q));
     const counts=countSt(rows);
     const vis=rows.filter(r=>fmatch(BS.f,r.s));
     body.push(`<div class="row">${qfSelect()}</div>`);
     body.push(chipsHtml(counts,rows.length));
     body.push(`<p class="note">As vagas são as do site em ${esc(BD.data.split("-").reverse().join("/"))} e mudam com o tempo. Limite: 6 habilidades base por ninja (as kekkei genkais elementais, como Bakuton e Hyōton, e o Fushi Tensei são extras e não contam). A que evolui de outra, como o Mangekyō, fica no lugar dela e não gasta vaga nova.</p>`);
-    [...new Set(BD.h.map(h=>h.k))].forEach(k=>{ const g=vis.filter(r=>r.h.k===k); if(!g.length) return;
+    body.push(claAviso(fora,"Habilidades"));
+    [...new Set(listaH.map(h=>h.k))].forEach(k=>{ const g=vis.filter(r=>r.h.k===k); if(!g.length) return;
       body.push(`<h4 class="b-grp">${esc(k)} <span>(${g.length})</span></h4><div class="b-list">${g.map(({h,s})=>{ const open=BS.open==="hb:"+h.s;
         const nj=JDB.filter(r=>(JH.get(nkey(r[0]))||[]).includes(h.n)).length;
-        const own=evalReq(h.r,X);
-        const det=open?`${h.rq?`<p><b>Na página da habilidade:</b> ${esc(h.rq)}</p>`:""}${own[2]&&own[2].length?`<div><h3>Para ter acesso</h3>${reqTree(own[3]?[own]:own[2])}</div>`:""}${h.qs.length?`<div class="stack tight"><h3>${h.qs.length>1?"Quests":"Quest"}</h3>${h.qs.map(q=>questCard(q,X)).join("")}</div>`:`<p class="note">Não tem quest no catálogo: vem da criação, do clã, de outras habilidades base ou de evento.</p>`}${evoDetalhe(h,X,canWrite||BS.who==="__zero"||BS.who==="__link")}${X.hbCheio(h.s)&&s.st!=="tem"&&s.st!=="plano"?`<p class="note badc">Já tem 6 habilidades base (o limite).</p>`:""}<p class="note">${nj} técnica(s) nesta habilidade base. ${h.cr?"Pode ser escolhida na criação.":"Não pode ser escolhida na criação."}</p>
+        const own=evalReq(h.r,X), tp=hbTransplante(h,X), dono=hbClas(h).join(" ou ");
+        const det=open?`${tp?`<div class="stack tight"><h3>Por transplante</h3>${reqTree(s.it||tpItens(tp,X))}<p class="note">Este ninja não é do clã ${esc(dono)}, então só pode ter esta habilidade por transplante. Cada ninja pode ter 2 habilidades transplantadas (cientistas, 3). Regra: “${esc(tp.fonte)}”</p></div><h3>Para quem é do clã ${esc(dono)}</h3>`:""}${h.rq?`<p><b>Na página da habilidade:</b> ${esc(h.rq)}</p>`:""}${own[2]&&own[2].length?`<div><h3>Para ter acesso</h3>${reqTree(own[3]?[own]:own[2])}</div>`:""}${h.qs.length?`<div class="stack tight"><h3>${h.qs.length>1?"Quests":"Quest"}</h3>${h.qs.map(q=>questCard(q,X)).join("")}</div>`:`<p class="note">Não tem quest no catálogo: vem da criação, do clã, de outras habilidades base ou de evento.</p>`}${evoDetalhe(h,X,canWrite||BS.who==="__zero"||BS.who==="__link")}${X.hbCheio(h.s)&&s.st!=="tem"&&s.st!=="plano"?`<p class="note badc">Já tem 6 habilidades base (o limite).</p>`:""}<p class="note">${nj} técnica(s) nesta habilidade base. ${h.cr?`Pode ser escolhida na criação${tp?" por quem é do clã":""}.`:"Não pode ser escolhida na criação."}</p>
           <div class="row">${actBtns("hb",h.s,s.st)}<button class="btn" data-seej="${esc(h.n)}">Ver técnicas</button></div><a class="note" href="https://dattebayo.ninja/habilidades-base/${esc(h.s)}" target="_blank" rel="noopener">Abrir no fórum</a>`:"";
-        const right=`${evoEtiqueta(h,X)}${h.v?`<span class="b-pts">${esc(h.v.replace("vaga(s)","vagas").replace("1 vagas","1 vaga"))}</span>`:""}${h.cr?`<span class="b-pts">na criação</span>`:""}`;
+        const right=`${evoEtiqueta(h,X)}${h.v?`<span class="b-pts">${esc(h.v.replace("vaga(s)","vagas").replace("1 vagas","1 vaga"))}</span>`:""}${tp?`<span class="b-pts">· só por transplante</span>`:h.cr?`<span class="b-pts">na criação</span>`:""}`;
         return rowHtml("hb",h.s,h.n,right,s.st,open,det,s.conf); }).join("")}</div>`); });
     if(!vis.length) body.push(`<div class="empty">Nada nesse filtro.</div>`);
   } else {
-    const hbCount={}; JDB.forEach(r=>(JH.get(nkey(r[0]))||[]).forEach(h=>hbCount[h]=(hbCount[h]||0)+1));
+    const hbCount={}; listaJ.forEach(r=>(JH.get(nkey(r[0]))||[]).forEach(h=>{ if(!fora.nomes.has(nkey(h))) hbCount[h]=(hbCount[h]||0)+1; }));
     const mine=new Set(BD.h.filter(h=>X.ownH.has(h.s)||X.planH.has(h.s)).map(h=>h.n));
-    let src=JDB;
-    if(BS.hbf==="__mine") src=JDB.filter(r=>(JH.get(nkey(r[0]))||[]).some(h=>mine.has(h)));
-    else if(BS.hbf) src=JDB.filter(r=>(JH.get(nkey(r[0]))||[]).includes(BS.hbf));
+    if(BS.hbf&&BS.hbf!=="__mine"&&!hbCount[BS.hbf]) BS.hbf=""; // a habilidade filtrada ficou escondida
+    let src=listaJ;
+    if(BS.hbf==="__mine") src=listaJ.filter(r=>(JH.get(nkey(r[0]))||[]).some(h=>mine.has(h)));
+    else if(BS.hbf) src=listaJ.filter(r=>(JH.get(nkey(r[0]))||[]).includes(BS.hbf));
     const rows=src.map(r=>({r,s:comConf(jSt(r,X),"j",r[0],X)})).filter(x=>!q||nkey(x.r[0]).includes(q));
     const counts=countSt(rows);
     const vis=rows.filter(x=>fmatch(BS.f,x.s));
     const hbNames=Object.keys(hbCount).sort((a,b)=>a.localeCompare(b,"pt"));
-    body.push(`<div class="row"><select id="b-hbf" style="max-width:320px"><option value="">Todas as HBs (${JDB.length} jutsus)</option><option value="__mine"${BS.hbf==="__mine"?" selected":""}>Só das minhas HBs (na ficha e no plano)</option>${hbNames.map(h=>`<option value="${esc(h)}"${BS.hbf===h?" selected":""}>${esc(h)} (${hbCount[h]})</option>`).join("")}</select></div>`);
+    body.push(`<div class="row"><select id="b-hbf" style="max-width:320px"><option value="">Todas as HBs (${listaJ.length} jutsus)</option><option value="__mine"${BS.hbf==="__mine"?" selected":""}>Só das minhas HBs (na ficha e no plano)</option>${hbNames.map(h=>`<option value="${esc(h)}"${BS.hbf===h?" selected":""}>${esc(h)} (${hbCount[h]})</option>`).join("")}</select></div>`);
+    body.push(claAviso(fora,"Técnicas"));
     body.push(chipsHtml(counts,rows.length));
     const rk=r=>{const x=String(r).replace("—",""); const i=RK_ORDER.indexOf(x); return i<0?9:i;};
     const groups={}; vis.forEach(x=>{(groups[x.r[1]]=groups[x.r[1]]||[]).push(x);});
