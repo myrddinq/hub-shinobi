@@ -494,6 +494,14 @@ function renderPlanner(p,techs){
   recalc();
 }
 
+/* Guarda uma ficha (nova ou já existente) neste navegador e deixa ela escolhida. Devolve false se não deu para gravar. */
+function guardarFicha(ficha){
+  const {_claAuto,...f}=ficha, velho=f.id;
+  f.id=velho&&!String(velho).startsWith("exemplo")?velho:"local-"+Date.now(); f.atualizado=new Date().toISOString();
+  people=people.filter(x=>x.id!==f.id&&x.id!==velho).concat([f]); selId=f.id; buildAbre(f.id);
+  return persistLocal();
+}
+
 /* ===== Editor ===== */
 function blank(){return {nome:"",jogador:"",cla:"",graduacao:"Genin",hpMax:"",chMax:"",peric:10,hbCount:"",attrs:{nin:0,tai:0,gen:0,int:0,for:0,vel:0,sta:1,sel:0},tal:{},sec:{},sobrepeso:0,bracos:0,pernas:0,habilidades:[],tecnicas:[],armas:[]};}
 function opts(list,cur){return list.map(x=>`<option ${x===cur?"selected":""}>${esc(x)}</option>`).join("");}
@@ -540,7 +548,7 @@ function renderEditor(p0){
         </div>`}
         <label class="f">${MCP?"Ou cole":"Ou cole"} o texto da ficha (copie a página inteira do fórum)<textarea id="imp-text" rows="5" placeholder="Nome: …  Ninjutsu: 2  Taijutsu: 1 …"></textarea></label>
         <div class="row"><button type="button" class="btn primary" id="imp-read">Ler texto</button><span class="note" id="imp-msg" role="status"></span></div>
-        <p class="note">Os dados entram no formulário abaixo. Confira e clique em Salvar.</p>
+        <p class="note">A ficha é guardada sozinha neste navegador e fica até você apagar ou importar de novo. Se o ninja já existe, ele é atualizado.</p>
       </div>
     </details>
     <div class="form-grid">
@@ -601,8 +609,18 @@ function renderEditor(p0){
       const text=await getText(); if(!text||!text.trim()) throw new Error("Cole o texto da ficha primeiro.");
       const {imp,via,avisos}=await parseSheet(text,impMsg);
       if(!Object.keys(imp).some(k=>k==="attrs"?Object.keys(imp.attrs).length:k==="tal"?Object.keys(imp.tal).length:true)) throw new Error("Não achei dados de ficha nesse texto.");
-      const draft=mergeImport({...p0,...collect()},imp); renderEditor(draft);
-      const d=$("imp"); if(d) d.open=true; impMsg(`Importado (${via}): ${countImport(imp)}.${avisos&&avisos.length?` Não reconheci: ${avisos.join(", ")}.`:""}${favoritoVelho?" Seu favorito “Ler ficha” é antigo e pode deixar técnicas de fora: apague-o e arraste o botão de novo.":""} Confira e clique em Salvar.`);
+      // Ficha nova com o nome de uma que já existe: atualiza a que existe, em vez de criar uma repetida
+      const igual=!p0.id&&imp.nome?people.find(p=>nkey(p.nome)===nkey(imp.nome)&&!String(p.id).startsWith("exemplo")):null;
+      const draft=mergeImport(igual?{...igual}:{...p0,...collect()},imp);
+      const resumo=`${countImport(imp)}.${avisos&&avisos.length?` Não reconheci: ${avisos.join(", ")}.`:""}${favoritoVelho?" Seu favorito “Ler ficha” é antigo e pode deixar técnicas de fora: apague-o e arraste o botão de novo.":""}`;
+      // Guarda na hora: a ficha fica no navegador até a pessoa apagar ou importar de novo
+      if(local&&canWrite&&draft.nome){
+        const ok=guardarFicha(draft); editing=false; renderRoster(); renderDetail(); scrollTo(0,0);
+        if(ok) setStatus(`Ficha de ${draft.nome} ${draft.id&&!String(draft.id).startsWith("exemplo")?"atualizada":"importada"} e guardada neste navegador: ${resumo}`);
+        return;
+      }
+      renderEditor(draft);
+      const d=$("imp"); if(d) d.open=true; impMsg(`Importado (${via}): ${resumo} ${draft.nome?"":"Falta o nome do ninja. "}Confira e clique em Salvar.`);
     }catch(e){ impMsg(e.message||String(e)); bRead.disabled=false; if(bGo) bGo.disabled=false; }
   };
   q("#imp-read").onclick=ev=>{ if(ev.isTrusted) favoritoVelho=false; applyImport(async()=>q("#imp-text").value); };
@@ -639,7 +657,7 @@ function renderEditor(p0){
     ["hbs","build","builds","bAtiva"].forEach(k=>{ if(p0[k]!=null) data[k]=p0[k]; });
     try{
       if(db&&!local){const ref=p0.id?db.collection("personagens").doc(p0.id):db.collection("personagens").doc(); await ref.set(data); selId=ref.id;}
-      else {const id=(p0.id&&!String(p0.id).startsWith("exemplo"))?p0.id:("local-"+Date.now()); people=people.filter(x=>x.id!==id&&x.id!==p0.id).concat([{id,...data}]); selId=id; persistLocal();}
+      else if(!guardarFicha({...data,id:p0.id})){ q("#ed-save").disabled=false; return; }
       editing=false; buildAbre(selId); setStatus("Ficha salva."); renderRoster(); renderDetail();
     }catch(e){q("#ed-save").disabled=false; if(e&&e.code==="invalid_argument"){canWrite=false;setStatus("Você só tem acesso de leitura. Peça ao dono do hub para te colocar como Contribuidor.",true);} else setStatus("Não deu para salvar: "+(e.message||e.code),true);}
   };
@@ -1410,7 +1428,7 @@ const FORUM_ORIGIN="https://dattebayo.ninja";
 const CONSOLE_SCRIPT=`(()=>{const H=${JSON.stringify(HUB_URL)},O=new URL(H).origin;if(!/(^|\\.)dattebayo\\.ninja$/.test(location.hostname)){alert("Abra a sua ficha no dattebayo.ninja e rode de novo.");return;}const D=[...document.querySelectorAll("details")].filter(d=>!d.open);D.forEach(d=>d.open=true);const t=document.body.innerText;D.forEach(d=>d.open=false);if(t.replace(/\\s+/g,"").length<300){alert("A ficha ainda não carregou. Espere um pouco e tente de novo.");return;}const w=window.open(H+"#importar","hubshinobi");if(!w){alert("O navegador bloqueou a janela do Hub. Libere pop-ups do dattebayo.ninja e tente de novo.");return;}let n=0;const i=setInterval(()=>{try{w.postMessage({tipo:"hub-shinobi-ficha",v:2,texto:t,url:location.href},O);}catch(e){}if(++n>40)clearInterval(i);},500);addEventListener("message",e=>{if(e.origin===O&&e.data==="hub-shinobi:ok")clearInterval(i);});})();`;
 // O script abre as caixinhas fechadas da ficha antes de ler (texto escondido não é lido) e depois fecha de novo.
 // v é a versão do script: quem tem um favorito sem v:2 recebe o aviso para arrastar o botão de novo.
-let favoritoVelho=false;
+let favoritoVelho=false, lastForumAt=0;
 const BOOKMARKLET="javascript:"+encodeURIComponent(CONSOLE_SCRIPT);
 let forumQueue=null, lastForumText="";
 function importFromForum(text){
@@ -1421,26 +1439,61 @@ function importFromForum(text){
   if(existing){ selId=existing.id; editing=true; renderRoster(); renderEditor(existing); }
   else { selId="__novo"; editing=true; renderRoster(); renderEditor(blank()); }
   const ta=$("imp-text"), bt=$("imp-read"), d=$("imp"); if(d) d.open=true;
-  if(ta&&bt){ ta.value=text; bt.click(); setStatus(existing?`Ficha de ${existing.nome} atualizada com os dados do fórum. Confira e clique em Salvar.`:"Ficha lida do fórum. Confira e clique em Salvar."); }
+  if(ta&&bt){ ta.value=text; bt.click(); setStatus(existing?`Atualizando a ficha de ${existing.nome}…`:"Lendo a ficha do fórum…"); }
 }
 function flushForum(){ if(forumQueue){ const t=forumQueue; forumQueue=null; importFromForum(t); } }
 addEventListener("message",e=>{
   if(e.origin!==FORUM_ORIGIN||!e.data||e.data.tipo!=="hub-shinobi-ficha"||typeof e.data.texto!=="string") return;
   try{ e.source&&e.source.postMessage("hub-shinobi:ok",e.origin); }catch(_){}
-  const t=e.data.texto.slice(0,60000); if(t===lastForumText) return; lastForumText=t; favoritoVelho=!(e.data.v>=2);
+  const t=e.data.texto.slice(0,60000); // O script repete o envio até receber o "ok". Só ignora a repetição seguida: importar a mesma ficha mais tarde funciona.
+  const agora=Date.now(), repetida=t===lastForumText&&agora-lastForumAt<3000; lastForumAt=agora; if(repetida) return; lastForumText=t; favoritoVelho=!(e.data.v>=2);
   if(local||db) importFromForum(t); else forumQueue=t;
 });
 
 /* ===== Dados compartilhados ===== */
 const LS_KEY="hubShinobi.fichas";
 function lsGet(){ try{ const v=JSON.parse(localStorage.getItem(LS_KEY)||"null"); return Array.isArray(v)?v:null; }catch(e){ return null; } }
-function persistLocal(){ if(!local) return; try{ localStorage.setItem(LS_KEY,JSON.stringify(people.filter(p=>!String(p.id).startsWith("exemplo")))); }catch(e){ setStatus("Não deu para guardar neste navegador (armazenamento bloqueado). Use “Baixar arquivo” no Backup das fichas para não perder nada.",true); } }
+/* Guardar sem apagar o que outra aba guardou.
+   Cada aba tem a sua cópia das fichas na memória. Se uma aba velha gravasse a cópia inteira dela,
+   a ficha importada em outra aba sumiria. Por isso lembramos como cada ficha estava na última
+   leitura (LIDAS) e só gravamos o que mudou NESTA aba; o resto vem do que está guardado agora. */
+let LIDAS=new Map();
+const ehExemplo=p=>String(p.id).startsWith("exemplo");
+const lembrar=lista=>{ LIDAS=new Map(lista.map(p=>[p.id,JSON.stringify(p)])); };
+function juntarAbas(){
+  const minhas=people.filter(p=>!ehExemplo(p)), porId=new Map(minhas.map(p=>[p.id,p])), guardadas=lsGet(), ids=new Set((guardadas||[]).map(p=>p.id));
+  if(!guardadas) return minhas; // nada guardado ainda (ou foi limpo): vale o que está nesta aba
+  const mudou=p=>LIDAS.get(p.id)!==JSON.stringify(p);
+  const lista=guardadas.filter(g=>porId.has(g.id)||!LIDAS.has(g.id))          // apagada nesta aba: sai
+    .map(g=>{ const m=porId.get(g.id); return m&&(mudou(m)||LIDAS.get(g.id)===JSON.stringify(g))?m:g; });
+  minhas.forEach(p=>{ if(!ids.has(p.id)&&mudou(p)) lista.push(p); });          // nova nesta aba: entra
+  return lista;
+}
+let pediuFixo=false;
+function persistLocal(){
+  if(!local) return false;
+  const lista=juntarAbas();
+  try{ localStorage.setItem(LS_KEY,JSON.stringify(lista)); }
+  catch(e){ setStatus("Não deu para guardar neste navegador (armazenamento cheio ou bloqueado). Use “Baixar arquivo” no Backup das fichas para não perder nada.",true); return false; }
+  people=people.filter(ehExemplo).concat(lista); lembrar(lista);
+  // Pede ao navegador para não limpar as fichas sozinho quando faltar espaço
+  if(!pediuFixo&&lista.length){ pediuFixo=true; try{ navigator.storage?.persist?.().catch(()=>{}); }catch(e){} }
+  return true;
+}
+// Outra aba guardou, mudou ou apagou uma ficha: esta aba acompanha
+addEventListener("storage",e=>{
+  if(e.key!==LS_KEY||!local||e.newValue==null) return;
+  const lista=juntarAbas(); people=lista.length?lista:people.filter(ehExemplo); lembrar(lsGet()||[]);
+  if(editing) return; // não mexe no que a pessoa está digitando
+  if(!people.some(p=>p.id===selId)) selId=people[0]?.id||null;
+  renderRoster(); renderDetail(); if(!$("view-build").hidden) renderBuild();
+});
 // O exemplo aparece para quem ainda não tem nenhuma ficha (novo ou antigo),
 // até a pessoa apagar ele. Depois de apagado, não volta mais.
 // Cópias salvas do exemplo antigo (Chihiro) são tiradas de quem ainda tem.
 const velhoEx=p=>p&&p.jogador==="exemplo"&&/Uchiha Chihiro/.test(p.nome||"");
 function useLocal(){ local=true; let saved=lsGet(); if(saved&&saved.some(velhoEx)){ saved=saved.filter(p=>!velhoEx(p)); try{localStorage.setItem(LS_KEY,JSON.stringify(saved));}catch(e){} } let apagado=false; try{apagado=localStorage.getItem(LS_EX)==="1";}catch(e){}
-  people=saved&&saved.length?saved:(apagado?[]:EXEMPLO.map(x=>({...x}))); selId=people[0]?.id||null;
+  people=saved&&saved.length?saved:(apagado?[]:EXEMPLO.map(x=>({...x}))); selId=people[0]?.id||null; lembrar(saved||[]);
   setStatus(saved&&saved.length?`${people.length} ninja(s) salvos neste navegador.`:saved?"Nenhuma ficha ainda. Crie a sua com + Novo ou importe do fórum.":"As fichas ficam salvas só neste navegador. Crie a sua com + Novo ou importe do fórum.");
   renderRoster(); renderDetail(); }
 async function boot(){

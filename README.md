@@ -11,7 +11,7 @@ Calculadora e fichas para o **Dattebayo! RPG** (fórum de Naruto em dattebayo.ni
 - **Fichas:** crie com **+ Novo**. Elas ficam salvas só no seu navegador.
 - **Ler a ficha do fórum:**
   1. Na tela de nova ficha, abra **Importar da ficha do fórum** e arraste o botão **Ler ficha → Hub Shinobi** para a barra de favoritos.
-  2. Entre na sua ficha no dattebayo.ninja (logado) e clique no favorito. O hub abre com os dados preenchidos; confira e clique em **Salvar**.
+  2. Entre na sua ficha no dattebayo.ninja (logado) e clique no favorito. O hub abre e guarda a ficha sozinho. Ela fica no seu navegador até você apagar ou importar de novo.
   3. Sem barra de favoritos: use **Copiar script do console**, abra a ficha, aperte F12 → Console, cole e aperte Enter.
   4. Arrastou o botão antes de 28/12/2026? Apague o favorito e arraste de novo: o antigo não lê as caixinhas fechadas da ficha.
 - **Calculadora de golpe contra NPC:** escolha “NPC / inimigo” em quem ataca ou em quem defende e digite a técnica e o dano dela. Não precisa criar ficha para o NPC.
