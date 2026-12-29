@@ -13,7 +13,8 @@ Calculadora e fichas para o **Dattebayo! RPG** (fórum de Naruto em dattebayo.ni
   1. Na tela de nova ficha, abra **Importar da ficha do fórum** e arraste o botão **Ler ficha → Hub Shinobi** para a barra de favoritos.
   2. Entre na sua ficha no dattebayo.ninja (logado) e clique no favorito. O hub abre e guarda a ficha sozinho. Ela fica no seu navegador até você apagar ou importar de novo.
   3. Sem barra de favoritos: use **Copiar script do console**, abra a ficha, aperte F12 → Console, cole e aperte Enter.
-  4. Arrastou o botão antes de 28/12/2026? Apague o favorito e arraste de novo: o antigo não lê as caixinhas fechadas da ficha.
+  4. No celular: na mesma tela, abra **Pelo celular**. Dá para preparar um favorito (uma vez só) que traz a ficha inteira com um toque, ou copiar a página da ficha e tocar em **Colar ficha copiada**.
+  5. Arrastou o botão antes de 28/12/2026? Apague o favorito e arraste de novo: o antigo não lê as caixinhas fechadas da ficha.
 - **Calculadora de golpe contra NPC:** escolha “NPC / inimigo” em quem ataca ou em quem defende e digite a técnica e o dano dela. Não precisa criar ficha para o NPC.
 - **O que não combina (!):** no planejador e na ficha, um **!** marca o que briga com a build e explica o motivo com o trecho da regra. A lista completa fica em **Tabelas → O que não combina**.
 - **Tira-dúvidas (IA):** botão no canto de baixo da tela, em todas as abas. Abre um chat que responde dúvidas sobre as regras do fórum e sobre a build do ninja aberto, lembra da conversa e avisa quando o ninja passa de 6 habilidades base. Para ligar a IA, siga o [passo a passo](worker/LEIA-ME.md).
@@ -26,6 +27,7 @@ Calculadora e fichas para o **Dattebayo! RPG** (fórum de Naruto em dattebayo.ni
 - `style.css`: a aparência (cores, tamanhos, espaços).
 - `app.js`: o comportamento (contas, fichas, troca de abas, planejador).
 - `talentos.js`: lê os talentos e as habilidades da ficha do fórum, separa os iniciais dos obtidos depois e desenha o quadro de qualidades. Depois de mexer, rode `node ferramentas/testar-ficha.js`.
+- `celular.js`: traz a ficha do fórum pelo celular (o favorito manda a ficha dentro do link, depois do `#`).
 - `assistente.js`: o tira-dúvidas com IA (o chat do canto da tela).
 - `conflitos.json`: a lista do que não combina, com o motivo e o trecho da regra. Para incluir um caso, copie uma linha de `pares` e troque os nomes (`h:` habilidade base, `t:` talento, `j:` técnica). Depois rode `node ferramentas/testar-conflitos.js`, que confere se tudo existe.
 - `conflitos.js`: lê essa lista e mostra o **!**.

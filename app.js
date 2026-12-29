@@ -541,13 +541,13 @@ function renderEditor(p0){
       <div class="stack tight">
         <div class="row" id="imp-link-w" ${MCP?"":"hidden"}><label class="f" style="flex:1;min-width:200px">Link da ficha<input id="imp-url" type="url" placeholder="https://dattebayo.ninja/..."></label><button type="button" class="btn" id="imp-go" style="align-self:end">Abrir e ler</button></div>
         <p class="note" id="imp-link-note" ${MCP?"":"hidden"}>O link usa o navegador do app do Claude no computador (logado no fórum). Por enquanto, só o dono do hub consegue usar.</p>
-        ${MCP?"":`<div class="stack tight" id="imp-bm">
+        ${MCP?"":`${typeof celCaixa==="function"?celCaixa():""}<details class="box" id="imp-pc" ${typeof NO_CELULAR!=="undefined"&&NO_CELULAR?"":"open"}><summary>Pelo computador</summary><div class="stack tight" id="imp-bm">
           <p class="note"><b>Jeito rápido:</b> arraste o botão abaixo para a barra de favoritos. Depois abra a sua ficha no dattebayo.ninja (logado) e clique no favorito: o hub abre com a ficha lida.</p>
           <div class="row"><a class="btn primary" id="imp-bm-link" href="${esc(BOOKMARKLET)}" draggable="true">Ler ficha → Hub Shinobi</a><button type="button" class="btn" id="imp-bm-copy">Copiar script do console</button></div>
           <p class="note" id="imp-bm-msg" role="status">Sem barra de favoritos? Copie o script, abra a ficha, aperte F12, vá em Console, cole e aperte Enter.</p>
-        </div>`}
+        </div></details>`}
         <label class="f">${MCP?"Ou cole":"Ou cole"} o texto da ficha (copie a página inteira do fórum)<textarea id="imp-text" rows="5" placeholder="Nome: …  Ninjutsu: 2  Taijutsu: 1 …"></textarea></label>
-        <div class="row"><button type="button" class="btn primary" id="imp-read">Ler texto</button><span class="note" id="imp-msg" role="status"></span></div>
+        <div class="row"><button type="button" class="btn primary" id="imp-read">Ler texto</button><button type="button" class="btn" id="imp-paste" ${navigator.clipboard&&navigator.clipboard.readText?"":"hidden"}>Colar ficha copiada</button><span class="note" id="imp-msg" role="status"></span></div>
         <p class="note">A ficha é guardada sozinha neste navegador e fica até você apagar ou importar de novo. Se o ninja já existe, ele é atualizado.</p>
       </div>
     </details>
@@ -615,7 +615,7 @@ function renderEditor(p0){
       const resumo=`${countImport(imp)}.${avisos&&avisos.length?` Não reconheci: ${avisos.join(", ")}.`:""}${favoritoVelho?" Seu favorito “Ler ficha” é antigo e pode deixar técnicas de fora: apague-o e arraste o botão de novo.":""}`;
       // Guarda na hora: a ficha fica no navegador até a pessoa apagar ou importar de novo
       if(local&&canWrite&&draft.nome){
-        const ok=guardarFicha(draft); editing=false; renderRoster(); renderDetail(); scrollTo(0,0);
+        const ok=guardarFicha(draft); editing=false; renderRoster(); renderDetail(); $("status").scrollIntoView();
         if(ok) setStatus(`Ficha de ${draft.nome} ${draft.id&&!String(draft.id).startsWith("exemplo")?"atualizada":"importada"} e guardada neste navegador: ${resumo}`);
         return;
       }
@@ -624,6 +624,7 @@ function renderEditor(p0){
     }catch(e){ impMsg(e.message||String(e)); bRead.disabled=false; if(bGo) bGo.disabled=false; }
   };
   q("#imp-read").onclick=ev=>{ if(ev.isTrusted) favoritoVelho=false; applyImport(async()=>q("#imp-text").value); };
+  if(typeof celLigar==="function") celLigar(el);
   const bml=q("#imp-bm-link"); if(bml) bml.onclick=e=>{ e.preventDefault(); q("#imp-bm-msg").textContent="Esse botão não funciona aqui: arraste-o para a barra de favoritos e clique nele com a ficha do fórum aberta."; };
   const bmc=q("#imp-bm-copy"); if(bmc) bmc.onclick=async()=>{ try{ await navigator.clipboard.writeText(CONSOLE_SCRIPT); q("#imp-bm-msg").textContent="Script copiado. Abra a ficha no fórum, aperte F12 → Console, cole e aperte Enter."; }catch(e){ q("#imp-bm-msg").textContent="Não deu para copiar automaticamente. Selecione e copie o script: "+CONSOLE_SCRIPT; } };
   const go=q("#imp-go"); if(go) go.onclick=()=>applyImport(async()=>{ const u=q("#imp-url").value.trim(); let url; try{url=new URL(u);}catch(e){throw new Error("Cole um link completo, começando com https://");} if(!/(^|\.)dattebayo\.ninja$/.test(url.hostname)) throw new Error("Use um link do dattebayo.ninja."); return fetchSheet(url.href,impMsg); });
