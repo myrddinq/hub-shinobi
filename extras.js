@@ -35,7 +35,7 @@ function xOpcoes(sel) {
 }
 function xAviso(X) {
   const v = xVagas(X);
-  return `<p class="note"><b>Vagas de jutsu extra: ${v.usa} usada${v.usa === 1 ? "" : "s"}, ${v.tem} pelos Selos de Mão.</b> Habilidades, recompensas de evento e outros efeitos podem dar mais vagas; essas o hub não conta. Os básicos todo ninja já tem e não gastam vaga. Lista copiada de <a href="https://dattebayo.ninja/regras/jutsus-extras" target="_blank" rel="noopener">Jutsus Extras</a> em ${esc(XLIDO.split("-").reverse().join("/"))}.</p>`;
+  return `<p class="note"><b>Vagas de jutsu extra: ${v.usa} usada${v.usa === 1 ? "" : "s"}, ${v.tem} pelos Selos de Mão.</b> Habilidades, recompensas de evento e outros efeitos podem dar mais vagas; essas o hub não conta. Os básicos todo ninja já tem e não gastam vaga. Lista conferida em <a href="https://dattebayo.ninja/regras/jutsus-extras" target="_blank" rel="noopener">Jutsus Extras</a> no dia ${esc(XLIDO.split("-").reverse().join("/"))}.</p>`;
 }
 
 /* Detalhe de um jutsu extra aberto na lista */
@@ -43,7 +43,6 @@ const xRotulo = x => x.g === "Habilidade geral" ? "Habilidade geral (ocupa vaga 
 const X_CLASSE = { O: "Ofensivo", D: "Defensivo", S: "Suplementar" };
 function xDetalhe(x) {
   const l = x.l, info = [[...l[3]].map(c => X_CLASSE[c]).join(", "), [...l[4]].map(a => RNG[a]).join(", "), l[8] && "Selos: " + l[8]].filter(Boolean);
-  return `${l[1] === "?" ? `<div class="callout">A cópia das regras não traz o rank desta técnica. Confira no fórum: a conta abaixo usa Rank C.</div>` : ""}
-    ${info.length ? `<p class="note">${esc(info.join(" · "))}</p>` : ""}
+  return `${info.length ? `<p class="note">${esc(info.join(" · "))}</p>` : ""}
     <div class="txt"><h3>Descrição</h3><p>${esc(x.d)}</p></div>${x.e ? `<div class="txt"><h3>Especial</h3><p>${esc(x.e)}</p></div>` : ""}`;
 }
