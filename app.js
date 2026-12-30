@@ -1286,10 +1286,10 @@ function renderBuild(){
     body.push(`<div class="row"><select id="b-hbf" style="max-width:320px"><option value="">Todas as HBs e extras (${listaJ.length} jutsus)</option><option value="__mine"${BS.hbf==="__mine"?" selected":""}>Só das minhas HBs (na ficha e no plano)</option>${xOpcoes(BS.hbf)}<optgroup label="Por habilidade base">${hbNames.map(h=>`<option value="${esc(h)}"${BS.hbf===h?" selected":""}>${esc(h)} (${hbCount[h]})</option>`).join("")}</optgroup></select></div>`);
     body.push(BS.hbf.startsWith("__x")?xAviso(X):claAviso(fora,"Técnicas"));
     body.push(chipsHtml(counts,rows.length));
-    const rk=r=>{const x=String(r).replace("—",""); const i=RK_ORDER.indexOf(x); return x==="?"?10:i<0?9:i;};
+    const rk=r=>{const x=String(r).replace("—",""); const i=RK_ORDER.indexOf(x); return i<0?9:i;};
     const groups={}; vis.forEach(x=>{(groups[x.r[1]]=groups[x.r[1]]||[]).push(x);});
     Object.keys(groups).sort((a,b)=>rk(a)-rk(b)||a.localeCompare(b)).forEach(g=>{ const arr=groups[g].sort((a,b)=>a.r[0].localeCompare(b.r[0],"pt"));
-      body.push(`<h4 class="b-grp">${g==="?"?"Rank a conferir":g==="—"?"Rank variável (—)":"Rank "+esc(g)} <span>(${arr.length})</span></h4><div class="b-list">${arr.map(({r,s})=>{ const open=BS.open==="j:"+r[0];
+      body.push(`<h4 class="b-grp">${g==="—"?"Rank variável (—)":"Rank "+esc(g)} <span>(${arr.length})</span></h4><div class="b-list">${arr.map(({r,s})=>{ const open=BS.open==="j:"+r[0];
         const t=open?tech(X.p0,fromDB(r)):null;
         const det=open?`<p class="note">${esc(r[2])} · ${esc(xDe(r[0])?xRotulo(xDe(r[0])):String(r[7]||"").split("/").join(" ou "))}${r[5]&&!String(r[7]||"").includes(r[5])?" · "+esc(r[5]):""}</p>${s.it?`<div><h3>Requisitos</h3>${reqTree(s.it)||`<p>Nenhum além de uma vaga de jutsu extra.</p>`}</div>`:""}${xDe(r[0])?xDetalhe(xDe(r[0])):""}
           <p class="note">Com a ficha de ${esc(p0.nome||"")}: custo ${fmt(t.custo)} CH · ${t.gen?"dano psicológico":"poder"} ${t.poder===Infinity?"derrota":fmt(t.poder)} · ataque ${t.atk} na potência.</p>${actBtns("j",r[0],s.st)}`:"";

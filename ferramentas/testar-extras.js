@@ -9,9 +9,9 @@ const nomes = X.map(x => x.l[0]), daHB = new Set(J.map(j => j[0]));
 assert.strictEqual(new Set(nomes).size, nomes.length, "nome repetido");
 nomes.forEach(n => assert(!daHB.has(n), n + " já está no jutsus.json"));
 X.forEach(x => { assert.strictEqual(x.l.length, 11); assert(x.d, x.l[0] + " sem descrição"); });
-// Toda linha "Rank: …" da página virou uma técnica (as outras 3 vêm sem rank)
+// Toda linha "Rank: …" da página virou uma técnica
 const pag = regras.split("\n# Jutsus Extras\n")[1].split("\n# ")[0];
-assert.strictEqual(X.filter(x => x.l[1] !== "?").length, pag.match(/^Rank:/gm).length);
+assert.strictEqual(X.length, pag.match(/^Rank:/gm).length);
 // Os requisitos apontam para coisas que existem
 const tem = { t: new Set(B.t.map(t => t.n)), h: new Set(B.h.map(h => h.n)), j: new Set([...daHB, ...nomes]) }; tem.ht = tem.h;
 const anda = r => typeof r === "object" ? (Array.isArray(r) ? r : r.o || r.a).forEach(anda)

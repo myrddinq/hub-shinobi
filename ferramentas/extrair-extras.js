@@ -3,7 +3,7 @@
    Como usar: node ferramentas/extrair-extras.js
    Quando a página do fórum mudar, troque o texto dela no regras.md e rode de novo. */
 const fs = require("fs"), path = require("path");
-const RAIZ = path.join(__dirname, ".."), LIDO = "2026-12-10"; // dia em que a página foi copiada
+const RAIZ = path.join(__dirname, ".."), LIDO = "2026-12-30"; // dia em que a página foi conferida
 
 /* Requisitos no formato curto do Hub (veja a função cev no app.js). Requisito novo? Copie uma linha. */
 const FUIN = "t:Especialista em Fūinjutsu"; // a página chama de "Perito em Fūinjutsu"
@@ -31,12 +31,6 @@ const REQ = {
     ["s:Yang:10", { o: ["t:Grande Vitalidade", "z:ter Shirohebi no Chikara"] },
       { o: ["c:Senju", { a: ["c:Uzumaki", "ht:Kongō Fūsa"] }, "c:Kaguya", "z:ser hospedeiro de Kurama"] }]
 };
-/* Técnicas que a cópia da página traz sem a linha "Rank: …" (rank "?" = o Hub avisa para conferir no fórum) */
-const SEM_RANK = {
-  "Kakuremino no Jutsu": "Ninjutsu",
-  "Kumo-Ryū Omotegiri": "Taijutsu, Kenjutsu",
-  "Kumo-Ryū Omotegiri (giratório)": "Taijutsu, Kenjutsu"
-};
 /* O fórum dá vários tipos à técnica; o Hub usa um só (mesma ordem do atualizar-dados.js) */
 const TIPOS = [["Bukijutsu"], ["Kenjutsu", "Bukijutsu"], ["Shurikenjutsu"], ["Fūinjutsu"], ["Juinjutsu"], ["Kekkaijutsu"], ["Genjutsu"], ["Bunshinjutsu"], ["Taijutsu"]];
 const tipoDe = t => { const r = TIPOS.find(([n]) => t.includes(n)); return r ? r[1] || r[0] : "Ninjutsu"; };
@@ -49,25 +43,23 @@ function extrair(regras) {
   const L = regras.slice(ini, fim < 0 ? undefined : fim).split("\n").map(s => s.trim()).filter(Boolean);
   const out = []; let grupo = "", at = null, parte = "";
   const novo = (nome, campos) => {
-    const [, rank, rt, tipo, elem, classe, selos, alc, desc] = campos || [null, "?", "", SEM_RANK[nome]];
+    const [, rank, rt, tipo, elem, classe, selos, alc, desc] = campos;
     if (traco(rt) && !(rt in REQ)) throw new Error(`Requisito novo em ${nome}: "${rt}". Inclua na tabela REQ.`);
     const letras = (s, m) => Object.entries(m).filter(([n]) => (s || "").includes(n)).map(([, l]) => l).join("");
     at = { l: [nome, rank, tipoDe(tipo || ""), letras(classe, { Ofensivo: "O", Defensivo: "D", Suplementar: "S" }), letras(alc, { Curto: "C", Médio: "M", Longo: "L" }),
       "", { Yin: "y", Yang: "Y" }[elem] || "", "", traco(selos), (/Cooperação/.test(tipo) ? "c" : "") + (/Kinjutsu/.test(tipo) ? "k" : ""), ""], g: grupo };
     if (traco(rt)) { at.r = REQ[rt]; at.rt = rt.replace(/\.(?=[A-Z])/, ". "); }
-    at.d = desc || ""; at.e = ""; parte = "d"; out.push(at);
+    [at.d, at.e = ""] = (desc || "").split(/\s*Especial:\s*/); parte = "d"; out.push(at); // às vezes o "Especial" vem na mesma linha
   };
   L.forEach((l, i) => {
     const prox = L[i + 1] || "", campos = CAMPOS.exec(prox);
     if (/^Jutsus Básicos/.test(l)) { grupo = "Básicos"; at = null; return; }
     if (/^(Ninjutsus|Taijutsus|Genjutsus|Fūinjutsus) Extras$/.test(l)) { grupo = l; at = null; return; }
     if (l === "Habilidades Gerais") { grupo = "Habilidade geral"; at = null; return; }
-    if (campos) return novo(l, campos);
+    // O fórum tem duas técnicas chamadas Kumo-Ryū Omotegiri; a segunda (golpe para trás) ganha um complemento
+    if (campos) return novo(out.some(x => x.l[0] === l) ? l + " (giratório)" : l, campos);
     if (CAMPOS.test(l) || /^Estreia:/.test(l)) return;
-    if (l in SEM_RANK) return novo(l, null);
     if (!at) return;
-    // O segundo Omotegiri vem sem nome: é uma "Descrição:" repetida logo depois do "Especial:"
-    if (/^Descrição:/.test(l) && at.d) novo("Kumo-Ryū Omotegiri (giratório)", null);
     const m = /^(Descrição|Especial):\s*(.*)$/.exec(l); if (m) parte = m[1] === "Especial" ? "e" : "d";
     const txt = m ? traco(m[2]) : l; if (txt) at[parte] += (at[parte] ? "\n" : "") + txt;
   });
@@ -78,6 +70,6 @@ function extrair(regras) {
 if (require.main === module) {
   const j = extrair(fs.readFileSync(path.join(RAIZ, "regras/regras.md"), "utf8"));
   fs.writeFileSync(path.join(RAIZ, "jutsus-extras.json"), `{"fonte":"dattebayo.ninja/regras/jutsus-extras","lido":"${LIDO}","j":[\n${j.map(x => JSON.stringify(x)).join(",\n")}\n]}\n`);
-  console.log(`Pronto: ${j.length} jutsus extras. Sem rank na cópia da página: ${j.filter(x => x.l[1] === "?").map(x => x.l[0]).join(", ") || "nenhum"}.`);
+  console.log(`Pronto: ${j.length} jutsus extras.`);
 }
 module.exports = { extrair, REQ };

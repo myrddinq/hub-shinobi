@@ -4645,14 +4645,17 @@ A técnica pode ser usada para cancelar os efeitos de uma técnica de Rank B ou 
 Senseis e líderes podem usar essa técnica contra os próprios alunos, caso possuam aptidão marcial superior à deles, apenas para fins cômicos.
 Essa técnica entra na contagem de jutsus/turno.
 Kakuremino no Jutsu
+Rank: E Requisitos: — Tipo: Ninjutsu Elemento: — Classe: Suplementar Selos de mão: — Alcance: Curto (0-5m)
 Descrição: O usuário se cobre com um manto que tem uma cor e padrão que combina com os arredores próximos, ocultando sua presença ao se misturar perfeitamente. Embora ninjas habilidosos possam fazer uso efetivo desta técnica, ninjas não habilidosos podem ser particularmente ineficazes.
 Especial: Essa técnica só funciona contra alvos com menos inteligência do que o usuário.
 Shunshin no Jutsu
 Rank: D Requisitos: — Tipo: Ninjutsu Elemento: — Classe: Suplementar Selos de mão: Tigre Alcance: Curto (0-5m)
 Descrição: Usando a Técnica de Cintilação Corporal, um ninja pode se mover de curtas a longas distâncias a uma velocidade quase indetectável. Para um observador, parece que o usuário se teletransportou. É realizado usando chakra para vitalizar temporariamente o corpo e mover-se em velocidades extremas. A quantidade de chakra necessária depende da distância e elevação geral entre o usuário e o destino pretendido.
+Especial:
 A técnica pode ser usada livremente em roleplay para fins estéticos e dramáticos, como fazer entradas ou saídas triunfais, sem custo. Nesse caso ele pode tomar a forma de bombas de fumaças de diversas proporções, fogo, folhas, areia ou o que mais o usuário quiser.
 Em combate a técnica custa como Rank D e aumenta a velocidade do usuário em 01, para uma única ação (desviar de um ataque, se mover para perto ou longe de um alvo, etc).
 O custo base é dobrado para percorrer médias distâncias (5-10m) e triplicado para percorrer longas distâncias (10m+).
+Essa técnica entra na contagem de jutsus/turno.
 Fūnyū no Jutsu
 Rank: — Requisitos: — Tipo: Ninjutsu Básico, Fūinjutsu Elemento: — Classe: Suplementar Selos de mão: — Alcance: Curto (0-5m)
 Descrição: Usando esta técnica, uma grande variedade de objetos e até coisas vivas podem ser armazenadas dentro de pergaminhos e podem ser liberadas quando o pergaminho é aberto ou atende a uma condição específica. É possível selar ninjutsu em um pergaminho.
@@ -4774,8 +4777,11 @@ Rank: C Requisitos: — Tipo: Taijutsu, Kenjutsu Elemento: — Classe: Ofensivo 
 Descrição: O usuário balança sua espada em um único e grande arco em forma de lua crescente, que ocorre com uma velocidade tão feroz que a técnica pode ser empregada em situações em que apenas um tempo muito limitado para reagir está disponível. O golpe pode ser usado para contra-atacar vários oponentes simultaneamente.
 Especial: A técnica tem velocidade +02 quando usada como contra-ataque ao desembainhar a espada.
 Kumo-Ryū Omotegiri
+Rank: C Requisitos: — Tipo: Taijutsu, Kenjutsu Elemento: — Classe: Ofensivo Selos de mão: — Alcance: Curto (0-5m)
 Descrição: O usuário balança sua espada em um único movimento rápido e poderoso.
 Especial: A técnica conta como um golpe em área.
+Kumo-Ryū Omotegiri
+Rank: C Requisitos: — Tipo: Taijutsu, Kenjutsu Elemento: — Classe: Ofensivo Selos de mão: — Alcance: Curto (0-5m)
 Descrição: O usuário faz um giro poderoso, gerando o impulso necessário para cortar qualquer oponente atrás dele. O usuário também pode utilizar esse movimento giratório para enganar um inimigo que está na frente dele. O inimigo é enganado ao pensar que o usuário irá atacá-lo, mas em vez disso o usuário ataca os alvos atrás do usuário.
 Kage Buyō
 Rank: C Requisitos: — Tipo: Taijutsu Elemento: — Classe: Suplementar Selos de mão: — Alcance: Curto (0-5m)
