@@ -29,6 +29,7 @@ Calculadora e fichas para o **Dattebayo! RPG** (fórum de Naruto em dattebayo.ni
 - `talentos.js`: lê os talentos e as habilidades da ficha do fórum, separa os iniciais dos obtidos depois e desenha o quadro de qualidades. Depois de mexer, rode `node ferramentas/testar-ficha.js`.
 - `celular.js`: traz a ficha do fórum pelo celular (o favorito manda a ficha dentro do link, depois do `#`).
 - `assistente.js`: o tira-dúvidas com IA (o chat do canto da tela).
+- `extras.js`: os jutsus extras, que não precisam de habilidade base (grupos, vagas, descrição). Depois de mexer, rode `node ferramentas/testar-extras.js`.
 - `evolucoes.js`: as habilidades base que substituem outra sem gastar vaga nova (ex.: Mangekyō no lugar do Sharingan) e as "extras", que não contam no limite de 6 (ex.: Bakuton). Depois de mexer, rode `node ferramentas/testar-evolucoes.js`.
 - `cla-exclusivas.js`: esconde no planejador as habilidades base de outros clãs, menos as que dão para transplantar. Depois de mexer, rode `node ferramentas/testar-cla-exclusivas.js`.
 - `conflitos.json`: a lista do que não combina, com o motivo e o trecho da regra. Para incluir um caso, copie uma linha de `pares` e troque os nomes (`h:` habilidade base, `t:` talento, `j:` técnica). Depois rode `node ferramentas/testar-conflitos.js`, que confere se tudo existe.
@@ -60,5 +61,7 @@ O navegador guarda uma cópia do `app.js`, `style.css` e `assistente.js` para ab
 Para evitar isso, no `index.html` esses arquivos têm um `?v=...` no fim (por exemplo `app.js?v=20261205a`). Sempre que mudar um deles, troque esse número nas três linhas (pode ser a data do dia). O navegador vê um nome "novo" e baixa a versão nova.
 
 Se mesmo assim a mudança não aparecer, aperte **Ctrl + F5** (ou **Ctrl + Shift + R**) para recarregar sem a cópia guardada.
+
+**Jutsus extras:** a lista (`jutsus-extras.json`) sai da página copiada em `regras/regras.md`. Se a página do fórum mudar, troque o texto lá e rode `node ferramentas/extrair-extras.js`.
 
 Projeto de fã, sem ligação oficial com o Dattebayo! RPG.
