@@ -166,11 +166,11 @@ let DADOS=Promise.resolve(); // fica pronto quando jutsus.json e build.json cheg
 let JDB=[]; const JMAP=new Map();
 const nkey=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\s+/g," ").trim();
 const RNG={C:"Curto 0-5m",M:"Médio 5-10m",L:"Longo 10m+"};
-function fromDB(r){ return {nome:r[0],rank:R.ranks.includes(r[1])?r[1]:"C",tipo:TIPOS.includes(r[2])?r[2]:"Ninjutsu",classe:{O:"Ofensivo",D:"Defensivo",S:"Suplementar"}[(r[3]||"O")[0]]||"Ofensivo",elem:r[5]==="KG"?"Kekkei Genkai":(ELEM.includes(r[5])?r[5]:"—"),alcance:[...new Set((r[4]||"").split(""))].map(x=>RNG[x]).filter(Boolean).join(" · "),natureza:r[6]==="y"?"yin":r[6]==="Y"?"yang":"auto"}; }
+function fromDB(r){ return {nome:r[0],...(xDe(r[0])?{extra:true}:{}),rank:R.ranks.includes(r[1])?r[1]:r[1]==="—"?"—C":"C",tipo:TIPOS.includes(r[2])?r[2]:"Ninjutsu",classe:{O:"Ofensivo",D:"Defensivo",S:"Suplementar"}[(r[3]||"O")[0]]||"Ofensivo",elem:r[5]==="KG"?"Kekkei Genkai":(ELEM.includes(r[5])?r[5]:"—"),alcance:[...new Set((r[4]||"").split(""))].map(x=>RNG[x]).filter(Boolean).join(" · "),natureza:r[6]==="y"?"yin":r[6]==="Y"?"yang":"auto"}; }
 function jinfo(nome){ return JMAP.get(nkey(nome)); }
 async function loadJDB(){
-  try{ const r=await fetch("jutsus.json",{cache:"no-cache"}); const d=await r.json(); JDB=Array.isArray(d.j)?d.j:[]; JDB.forEach(x=>JMAP.set(nkey(x[0]),x)); JH.clear(); if(!$("view-build").hidden) renderBuild(); if(!$("view-clas").hidden&&typeof renderClas==="function") renderClas(); if(!$("view-npc").hidden&&typeof renderNPC==="function") renderNPC();
-    $("jdb-list").innerHTML=JDB.map(x=>`<option value="${esc(x[0])}">${esc(x[1]+" · "+x[2]+" · "+x[7])}</option>`).join("");
+  try{ const r=await fetch("jutsus.json",{cache:"no-cache"}); const d=await r.json(); JDB=(Array.isArray(d.j)?d.j:[]).concat(await carregaExtras()); JDB.forEach(x=>JMAP.set(nkey(x[0]),x)); JH.clear(); if(!$("view-build").hidden) renderBuild(); if(!$("view-clas").hidden&&typeof renderClas==="function") renderClas(); if(!$("view-npc").hidden&&typeof renderNPC==="function") renderNPC();
+    $("jdb-list").innerHTML=JDB.map(x=>`<option value="${esc(x[0])}">${esc(x[1]+" · "+x[2]+" · "+(x[7]||"Jutsu extra"))}</option>`).join("");
     if(!editing&&selId) renderDetail(); const m=$("ed-jmsg"); if(m) m.textContent=`${JDB.length} técnicas do fórum disponíveis.`;
   }catch(e){ JDB=[]; }
 }
@@ -255,7 +255,7 @@ function sanitize(o){
   if(o.talOrig&&typeof o.talOrig==="object"){ out.talOrig={}; talChaves(o.talOrig).forEach(k=>{ if(Object.hasOwn(TAL_ORIG,o.talOrig[k])) out.talOrig[k]=o.talOrig[k]; }); }
   if(+o.sobrepeso>0) out.sobrepeso=Math.min(3,Math.round(+o.sobrepeso));
   const fixRank=r=>{r=String(r||"").trim().toUpperCase().replace(/^RANK\s*/,"").replace("-","—"); if(r==="—") r="—C"; return R.ranks.includes(r)?r:"C";};
-  if(Array.isArray(o.tecnicas)) out.tecnicas=o.tecnicas.filter(t=>t&&t.nome).slice(0,40).map(t=>({nome:String(t.nome).slice(0,80),rank:fixRank(t.rank),tipo:TIPOS.includes(t.tipo)?t.tipo:"Ninjutsu",classe:CLASSES.includes(t.classe)?t.classe:"Ofensivo",elem:ELEM.includes(t.elem)?t.elem:"—",alcance:String(t.alcance||"").slice(0,40)}));
+  if(Array.isArray(o.tecnicas)) out.tecnicas=o.tecnicas.filter(t=>t&&t.nome).slice(0,80).map(t=>({nome:String(t.nome).slice(0,80),...(t.extra===true?{extra:true}:{}),rank:fixRank(t.rank),tipo:TIPOS.includes(t.tipo)?t.tipo:"Ninjutsu",classe:CLASSES.includes(t.classe)?t.classe:"Ofensivo",elem:ELEM.includes(t.elem)?t.elem:"—",alcance:String(t.alcance||"").slice(0,40)}));
   if(Array.isArray(o.habilidades)) out.habilidades=o.habilidades.filter(h=>h&&h.nome).slice(0,12).map(h=>({nome:String(h.nome).slice(0,60),ativ:Math.max(0,+h.ativ||0),turno:Math.max(0,+h.turno||0),percep:Math.max(0,+h.percep||0),apt:Math.max(0,+h.apt||0)}));
   if(Array.isArray(o.hbs)) out.hbs=o.hbs.filter(x=>typeof x==="string"&&x.trim()).slice(0,12).map(x=>x.trim().slice(0,60));
   if(Array.isArray(o.evo)) out.evo=o.evo.filter(x=>typeof x==="string").slice(0,10).map(x=>x.slice(0,60));
@@ -409,7 +409,7 @@ function renderDetail(){
     <div><h3>Técnicas</h3>
       ${techs.length?`<div class="tablewrap" style="margin-top:8px"><table>
       <thead><tr><th>Técnica</th><th>Rank</th><th>Tipo</th><th>Classe</th><th class="num">Custo CH</th><th class="num">Manter/turno</th><th class="num">Poder</th><th>Ataque (potência)</th><th>Alcance</th><th>Selos</th></tr></thead>
-      <tbody>${techs.map(t=>`<tr><td>${esc(t.nome)}${t.elem!=="—"?` <span class="chip">${esc(t.elem)}</span>`:""}${t.assinatura?` <span class="chip">assinatura</span>`:""}</td><td><span class="rank ${t.bplus?"hi":""}">${esc(t.rank)}</span></td><td>${esc(t.tipo)}</td><td>${esc(t.classe)}</td><td class="num" title="${esc(t.cParts.join(" · "))}">${fmt(t.custo)}</td><td class="num">${t.bplus&&!t.gen?(t.manut?fmt(t.manut):"só ST"):"—"}</td><td class="num" title="${esc(t.parts.join(" · "))}">${t.gen?`${fmt(t.poder)} psic.`:fmt(t.poder)}</td><td>${esc(t.atkN)} = <b>${t.atk}</b></td><td>${esc(t.alcance||"")}</td><td style="white-space:normal;min-width:180px">${esc((jinfo(t.nome)||[])[8]||"")}${jinfo(t.nome)?` <span class="chip" title="Habilidade base">${esc(jinfo(t.nome)[7])}</span>`:""}</td></tr>`).join("")}</tbody></table></div>
+      <tbody>${techs.map(t=>`<tr><td>${esc(t.nome)}${t.elem!=="—"?` <span class="chip">${esc(t.elem)}</span>`:""}${t.assinatura?` <span class="chip">assinatura</span>`:""}</td><td><span class="rank ${t.bplus?"hi":""}">${esc(t.rank)}</span></td><td>${esc(t.tipo)}</td><td>${esc(t.classe)}</td><td class="num" title="${esc(t.cParts.join(" · "))}">${fmt(t.custo)}</td><td class="num">${t.bplus&&!t.gen?(t.manut?fmt(t.manut):"só ST"):"—"}</td><td class="num" title="${esc(t.parts.join(" · "))}">${t.gen?`${fmt(t.poder)} psic.`:fmt(t.poder)}</td><td>${esc(t.atkN)} = <b>${t.atk}</b></td><td>${esc(t.alcance||"")}</td><td style="white-space:normal;min-width:180px">${esc((jinfo(t.nome)||[])[8]||"")}${jinfo(t.nome)?` <span class="chip" title="Habilidade base">${esc(jinfo(t.nome)[7]||"Jutsu extra")}</span>`:""}</td></tr>`).join("")}</tbody></table></div>
       <p class="note" style="margin-top:6px">Passe o mouse no custo e no poder para ver a conta. Rank B ou maior custa 1 de Vigor no turno em que é usado ou mantido. Rank S/S+ tem morte instantânea, salvo se a defesa reduzir o dano ao nível de Rank A (400).</p>`:`<p class="note">Nenhuma técnica cadastrada.</p>`}
     </div>
     ${p.habilidades.length?`<div><h3>Habilidades com custo</h3><div class="chips" style="margin-top:8px">${p.habilidades.map(h=>`<span class="chip">${esc(h.nome)} · ativar ${fmt(num(h.ativ))} · ${fmt(num(h.turno))}/turno${num(h.percep)?` · percepção +${num(h.percep)}`:""}${num(h.apt)?` · aptidão +${num(h.apt)}`:""}</span>`).join("")}</div></div>`:""}
@@ -633,7 +633,7 @@ function renderEditor(p0){
   const jadd=()=>{ const v=q("#ed-jsearch").value; const r=jinfo(v); if(!r){ q("#ed-jmsg").textContent=v.trim()?"Não achei essa técnica na database. Confira o nome ou use “+ Técnica em branco”.":"Digite o nome de uma técnica."; return; } redraw(d=>{ if(!d.tecnicas.some(t=>nkey(t.nome)===nkey(r[0]))) d.tecnicas.push(fromDB(r)); }); const m=$("ed-jmsg"); if(m) m.textContent=`${r[0]} adicionada.`; const s=$("ed-jsearch"); if(s) s.focus(); };
   q("#ed-jadd").onclick=jadd; q("#ed-jsearch").addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); jadd(); } });
   el.querySelectorAll(".tech-row .t-nome").forEach(inp=>inp.addEventListener("change",()=>{ const r=jinfo(inp.value); if(!r) return; const row=inp.closest(".tech-row"), f=fromDB(r);
-    inp.value=f.nome; row.querySelector(".t-rank").value=f.rank; row.querySelector(".t-tipo").value=f.tipo; row.querySelector(".t-classe").value=f.classe; row.querySelector(".t-elem").value=f.elem; row.querySelector(".t-alc").value=f.alcance; row.querySelector(".t-nat").value=f.natureza; }));
+    inp.value=f.nome; row.querySelector(".t-rank").value=f.rank; row.querySelector(".t-tipo").value=f.tipo; row.querySelector(".t-classe").value=f.classe; row.querySelector(".t-elem").value=f.elem; row.querySelector(".t-alc").value=f.alcance; row.querySelector(".t-nat").value=f.natureza; row.querySelector(".t-ext").checked=!!f.extra; }));
   // Clã: na ficha nova os benefícios entram sozinhos; na ficha que já existe, só pelo botão
   q("#ed-cla").addEventListener("change",()=>redraw(d=>{ if(typeof claDesfazer!=="function") return; claDesfazer(d); if(!p0.id&&d.cla) claAplicar(d); }));
   const clApl=q("#ed-cla-apl"); if(clApl) clApl.onclick=()=>redraw(d=>claAplicar(d));
@@ -1035,7 +1035,7 @@ function bctx(p0){
   X.planT=new Set((b.tal||[]).filter(s=>!X.ownT.has(s)&&!X.supT.has(s))); X.planH=new Set((b.hb||[]).filter(s=>!X.ownH.has(s))); X.planJ=new Set((b.j||[]).map(nkey).filter(k=>!X.ownJ.has(k)));
   X.hasT=n=>{const t=BTN.get(nkey(n)); return !!t&&(X.ownT.has(t.s)||X.planT.has(t.s));};
   X.hasH=n=>{const h=BHN.get(nkey(n)); const s=h?h.s:"?"+nkey(n); return X.ownH.has(s)||X.planH.has(s)||evoMantem(n,X);};
-  X.hasJ=n=>X.ownJ.has(nkey(n))||X.planJ.has(nkey(n));
+  X.hasJ=n=>X.ownJ.has(nkey(n))||X.planJ.has(nkey(n))||xBasico(n);
   X.tecs=[...(p0.tecnicas||[]).map(t=>({rank:t.rank,tipo:t.tipo})),...[...X.planJ].map(k=>{const r=JMAP.get(k); return r?{rank:r[1],tipo:r[2]}:null;}).filter(Boolean)];
   X.evo=p0.evo; evoNoCtx(X); // X.hbN = vagas de habilidade base ocupadas
   return X;
@@ -1101,7 +1101,7 @@ function questCard(q,X){ const e=evalReq(q.r,X);
     ${q.v?`<p class="note">${esc(q.v)}</p>`:""}${q.rw?`<p class="note"><b>Recompensa:</b> ${esc(q.rw)}</p>`:""}
     <a class="note" href="https://dattebayo.ninja/quests/${esc(q.s)}" target="_blank" rel="noopener">Abrir a quest no fórum</a></div>`; }
 function jSt(r,X){
-  const k=nkey(r[0]); if(X.ownJ.has(k)) return {st:"tem"}; if(X.planJ.has(k)) return {st:"plano"};
+  const k=nkey(r[0]); if(X.ownJ.has(k)) return {st:"tem"}; if(X.planJ.has(k)) return {st:"plano"}; if(xBasico(k)) return {st:"bas"};
   const it=[]; const hbs=JH.get(k)||[];
   if(hbs.length) it.push([hbs.some(h=>X.hasH(h))?1:0,"habilidade base "+hbs.join(" ou ")]);
   const q=JREQ.get(k); if(typeof q==="string") it.push(/^[^,]*\(opcional\)\s*$/i.test(q)?[1,"opcional: "+q.replace(/\s*\(opcional\)/i,"")]:[2,"conferir: "+q]); else if(q){ const e=evalReq(q,X); if(!e[3]&&e[2]&&e[2].length) it.push(...e[2]); else if(e[2]) it.push(e); }
@@ -1109,8 +1109,8 @@ function jSt(r,X){
 }
 
 /* Desenho */
-const BADGE={tem:["Tenho","own"],plano:["No plano","plan"],ok:["Pode pegar","ok"],no:["Falta requisito","no"],chk:["Conferir","chk"],cri:["Só na criação","cri"],sup:["Vai superar","plan"]};
-const FILT=[["all","Todos"],["build","Na build"],["ok","Posso pegar"],["um","Falta 1 requisito"],["no","Falta requisito"],["chk","Conferir"],["cri","Só na criação"],["sup","Vai superar"],["conf","! Não combina"]];
+const BADGE={tem:["Tenho","own"],plano:["No plano","plan"],ok:["Pode pegar","ok"],no:["Falta requisito","no"],chk:["Conferir","chk"],cri:["Só na criação","cri"],sup:["Vai superar","plan"],bas:["Todo ninja tem","own"]};
+const FILT=[["all","Todos"],["build","Na build"],["ok","Posso pegar"],["um","Falta 1 requisito"],["no","Falta requisito"],["chk","Conferir"],["cri","Só na criação"],["sup","Vai superar"],["bas","Todo ninja tem"],["conf","! Não combina"]];
 /* s é o resultado de talSt/hbSt/jSt: {st, miss}, mais conf: a lista do que não combina (conflitos.js) */
 const comConf=(s,kind,id,X)=>({...s,conf:typeof conflitosDe==="function"?conflitosDe(kind,id,X):[]});
 const fmatch=(f,s)=>f==="all"||(f==="conf"?!!(s.conf&&s.conf.length):f==="build"?(s.st==="tem"||s.st==="plano"):f==="um"?(s.st==="no"&&s.miss===1):f===s.st);
@@ -1133,6 +1133,7 @@ function supBtn(id,sai){ const n=esc(BTS.get(id)?.n||id);
     :`<button type="button" class="btn" data-act="${BS.who==="__zero"?"unown":"sup"}" data-k="tal" data-id="${esc(id)}" aria-label="Retirar ${n} da build">Retirar</button>`; }
 function actBtns(kind,id,st){
   const own=st==="tem", plan=st==="plano"; if(!canWrite&&BS.who!=="__zero") return `<p class="note">Você só pode ler este hub.</p>`;
+  if(st==="bas") return `<div class="row"><button class="btn" data-act="own" data-k="${kind}" data-id="${esc(id)}">Pôr na ficha</button></div><p class="note">Todo ninja já tem este jutsu. Ponha na ficha se quiser usá-lo na calculadora.</p>`;
   if(kind==="tal"&&(st==="sup"||own&&BS.who!=="__zero"&&!BTS.get(id)?.v)) return `<div class="row">${supBtn(id,st==="sup")}<button class="btn" data-act="unown" data-k="tal" data-id="${esc(id)}">Já superei: tirar da ficha</button></div>`;
   return `<div class="row">${own?`<button class="btn" data-act="unown" data-k="${kind}" data-id="${esc(id)}">Tirar da ficha</button>`:`<button class="btn" data-act="own" data-k="${kind}" data-id="${esc(id)}">Já tenho</button>`}
     ${own?"":plan?`<button class="btn" data-act="unplan" data-k="${kind}" data-id="${esc(id)}">Tirar do plano</button>`:`<button class="btn primary" data-act="plan" data-k="${kind}" data-id="${esc(id)}">Pôr no plano</button>`}</div>`;
@@ -1209,7 +1210,7 @@ function renderBuild(){
       <div class="stat"><div class="k">Vantagens</div><div class="v">${vT}${vP?`<small> +${vP}</small>`:""}<small> pts</small></div><div class="s">${fT(true,["inicial"])} iniciais · ${fT(true,["adquirido"])} depois${fT(true,[""])?` · ${fT(true,[""])} sem origem`:""}${vP?" + plano":""}</div></div>
       <div class="stat"><div class="k">Desvantagens</div><div class="v">${dT}${dS?`<small> −${dS}</small>`:""}${dP?`<small> +${dP}</small>`:""}<small> pts</small></div><div class="s">na ficha${dS?" − a superar":""}${dP?" + no plano":""}</div></div>
       <div class="stat"><div class="k">Habilidades base</div><div class="v ${X.hbN>6?"badc":""}">${X.hbN}<small> de 6</small></div><div class="s">${X.ownH.size} na ficha${X.planH.size?` + ${X.planH.size} no plano`:""}${X.trocas.size?` · ${X.trocas.size} ${X.trocas.size>1?"viraram":"virou"} evolução`:""}${X.extras.length?` · ${X.extras.length} extra${X.extras.length>1?"s":""}`:""}</div></div>
-      <div class="stat"><div class="k">Técnicas</div><div class="v">${X.ownJ.size}${X.planJ.size?`<small> +${X.planJ.size}</small>`:""}</div><div class="s">${X.planJ.size?"na ficha + no plano":"na ficha"}</div></div>
+      <div class="stat"><div class="k">Técnicas</div><div class="v">${X.ownJ.size}${X.planJ.size?`<small> +${X.planJ.size}</small>`:""}</div><div class="s">${X.planJ.size?"na ficha + no plano":"na ficha"}${xVagas(X).usa?` · ${xVagas(X).usa} extra${xVagas(X).usa>1?"s":""}`:""}</div></div>
     </div>
     ${evoResumo(X,canWrite||BS.who==="__zero"||BS.who==="__link")}
     ${talBloco(pn,BS.who==="__zero"?"Talentos marcados como “Já tenho”":`Talentos na ficha de ${p0.nome||"ninja"}`,canWrite?{sup:X.supT,aviso:BS.who==="__zero"?"":"“Retirar” vale só nesta build, a ficha não muda"}:null)}
@@ -1273,25 +1274,26 @@ function renderBuild(){
   } else {
     const hbCount={}; listaJ.forEach(r=>(JH.get(nkey(r[0]))||[]).forEach(h=>{ if(!fora.nomes.has(nkey(h))) hbCount[h]=(hbCount[h]||0)+1; }));
     const mine=new Set(BD.h.filter(h=>X.ownH.has(h.s)||X.planH.has(h.s)).map(h=>h.n));
-    if(BS.hbf&&BS.hbf!=="__mine"&&!hbCount[BS.hbf]) BS.hbf=""; // a habilidade filtrada ficou escondida
+    if(BS.hbf&&BS.hbf!=="__mine"&&!BS.hbf.startsWith("__x")&&!hbCount[BS.hbf]) BS.hbf=""; // a habilidade filtrada ficou escondida
     let src=listaJ;
     if(BS.hbf==="__mine") src=listaJ.filter(r=>(JH.get(nkey(r[0]))||[]).some(h=>mine.has(h)));
+    else if(BS.hbf.startsWith("__x")) src=listaJ.filter(xFiltra(BS.hbf));
     else if(BS.hbf) src=listaJ.filter(r=>(JH.get(nkey(r[0]))||[]).includes(BS.hbf));
     const rows=src.map(r=>({r,s:comConf(jSt(r,X),"j",r[0],X)})).filter(x=>!q||nkey(x.r[0]).includes(q));
     const counts=countSt(rows);
     const vis=rows.filter(x=>fmatch(BS.f,x.s));
     const hbNames=Object.keys(hbCount).sort((a,b)=>a.localeCompare(b,"pt"));
-    body.push(`<div class="row"><select id="b-hbf" style="max-width:320px"><option value="">Todas as HBs (${listaJ.length} jutsus)</option><option value="__mine"${BS.hbf==="__mine"?" selected":""}>Só das minhas HBs (na ficha e no plano)</option>${hbNames.map(h=>`<option value="${esc(h)}"${BS.hbf===h?" selected":""}>${esc(h)} (${hbCount[h]})</option>`).join("")}</select></div>`);
-    body.push(claAviso(fora,"Técnicas"));
+    body.push(`<div class="row"><select id="b-hbf" style="max-width:320px"><option value="">Todas as HBs e extras (${listaJ.length} jutsus)</option><option value="__mine"${BS.hbf==="__mine"?" selected":""}>Só das minhas HBs (na ficha e no plano)</option>${xOpcoes(BS.hbf)}<optgroup label="Por habilidade base">${hbNames.map(h=>`<option value="${esc(h)}"${BS.hbf===h?" selected":""}>${esc(h)} (${hbCount[h]})</option>`).join("")}</optgroup></select></div>`);
+    body.push(BS.hbf.startsWith("__x")?xAviso(X):claAviso(fora,"Técnicas"));
     body.push(chipsHtml(counts,rows.length));
-    const rk=r=>{const x=String(r).replace("—",""); const i=RK_ORDER.indexOf(x); return i<0?9:i;};
+    const rk=r=>{const x=String(r).replace("—",""); const i=RK_ORDER.indexOf(x); return x==="?"?10:i<0?9:i;};
     const groups={}; vis.forEach(x=>{(groups[x.r[1]]=groups[x.r[1]]||[]).push(x);});
     Object.keys(groups).sort((a,b)=>rk(a)-rk(b)||a.localeCompare(b)).forEach(g=>{ const arr=groups[g].sort((a,b)=>a.r[0].localeCompare(b.r[0],"pt"));
-      body.push(`<h4 class="b-grp">Rank ${esc(g)} <span>(${arr.length})</span></h4><div class="b-list">${arr.map(({r,s})=>{ const open=BS.open==="j:"+r[0];
+      body.push(`<h4 class="b-grp">${g==="?"?"Rank a conferir":g==="—"?"Rank variável (—)":"Rank "+esc(g)} <span>(${arr.length})</span></h4><div class="b-list">${arr.map(({r,s})=>{ const open=BS.open==="j:"+r[0];
         const t=open?tech(X.p0,fromDB(r)):null;
-        const det=open?`<p class="note">${esc(r[2])} · ${esc(String(r[7]||"").split("/").join(" ou "))}${r[5]&&!String(r[7]||"").includes(r[5])?" · "+esc(r[5]):""}</p>${s.it?`<div><h3>Requisitos</h3>${reqTree(s.it)}</div>`:""}
+        const det=open?`<p class="note">${esc(r[2])} · ${esc(xDe(r[0])?xRotulo(xDe(r[0])):String(r[7]||"").split("/").join(" ou "))}${r[5]&&!String(r[7]||"").includes(r[5])?" · "+esc(r[5]):""}</p>${s.it?`<div><h3>Requisitos</h3>${reqTree(s.it)||`<p>Nenhum além de uma vaga de jutsu extra.</p>`}</div>`:""}${xDe(r[0])?xDetalhe(xDe(r[0])):""}
           <p class="note">Com a ficha de ${esc(p0.nome||"")}: custo ${fmt(t.custo)} CH · ${t.gen?"dano psicológico":"poder"} ${t.poder===Infinity?"derrota":fmt(t.poder)} · ataque ${t.atk} na potência.</p>${actBtns("j",r[0],s.st)}`:"";
-        return rowHtml("j",r[0],r[0],`<span class="b-pts">Rank ${esc(r[1])}</span>`,s.st,open,det,s.conf); }).join("")}</div>`); });
+        return rowHtml("j",r[0],r[0],`<span class="b-pts">${xDe(r[0])?"extra · ":""}Rank ${esc(r[1])}</span>`,s.st,open,det,s.conf); }).join("")}</div>`); });
     if(!vis.length) body.push(`<div class="empty">Nada nesse filtro.</div>`);
   }
   root.innerHTML=html+`<div class="panel stack">${body.join("")}</div>`;
